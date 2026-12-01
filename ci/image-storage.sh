@@ -4,30 +4,40 @@ image_storage_paths() {
   IMAGE_BUILD_WORKSPACE="$RUNNER_TEMP/offline-image"
   IMAGE_ACCEPTANCE_WORKSPACE="$RUNNER_TEMP/acceptance-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
   IMAGE_CACHE_ROOT="$HOME/.cache/macos-image"
-  [[ -n ${IMAGE_STORAGE_DIRECTORY:-} ]] || return 0
-
-  local directory=$IMAGE_STORAGE_DIRECTORY device info mount
-  [[ "$directory" == /* && "$directory" != *$'\n'* && "$directory" != *$'\r'* &&
-    -d "$directory" && -w "$directory" && ! -L "$directory" ]] || {
-    printf '%s\n' 'Storage directory must already exist and be writable.' >&2
-    return 1
-  }
-  directory=$(cd "$directory" && pwd -P) || return 1
-  [[ "$directory" != / && "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]] || return 1
-  device=$(df -P "$directory" | awk 'NR == 2 {print $1}')
-  info=$(diskutil info -plist "$device" | plutil -convert json -o - -) || return 1
-  [[ $(jq -r .FilesystemType <<< "$info") == apfs ]] || {
-    printf '%s\n' 'Storage directory must be on APFS for sparse images and clones.' >&2
-    return 1
-  }
-  mount=$(jq -er .MountPoint <<< "$info") || return 1
-  if [[ "$directory" == /Volumes/* && "$mount" != /Volumes/* ]]; then
-    printf '%s\n' 'The requested storage volume is not mounted.' >&2
-    return 1
+  if [[ -n ${IMAGE_STORAGE_DIRECTORY:-} ]]; then
+    local directory=$IMAGE_STORAGE_DIRECTORY device info mount
+    [[ "$directory" == /* && "$directory" != *$'\n'* && "$directory" != *$'\r'* &&
+      -d "$directory" && -w "$directory" && ! -L "$directory" ]] || {
+      printf '%s\n' 'Storage directory must already exist and be writable.' >&2
+      return 1
+    }
+    directory=$(cd "$directory" && pwd -P) || return 1
+    [[ "$directory" != / && "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]] || return 1
+    device=$(df -P "$directory" | awk 'NR == 2 {print $1}')
+    info=$(diskutil info -plist "$device" | plutil -convert json -o - -) || return 1
+    [[ $(jq -r .FilesystemType <<< "$info") == apfs ]] || {
+      printf '%s\n' 'Storage directory must be on APFS for sparse images and clones.' >&2
+      return 1
+    }
+    mount=$(jq -er .MountPoint <<< "$info") || return 1
+    if [[ "$directory" == /Volumes/* && "$mount" != /Volumes/* ]]; then
+      printf '%s\n' 'The requested storage volume is not mounted.' >&2
+      return 1
+    fi
+    IMAGE_BUILD_WORKSPACE="$directory/macos-image/runs/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/build"
+    IMAGE_ACCEPTANCE_WORKSPACE="$directory/macos-image/runs/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/acceptance"
+    IMAGE_CACHE_ROOT="$directory/macos-image/cache"
   fi
-  IMAGE_BUILD_WORKSPACE="$directory/macos-image/runs/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/build"
-  IMAGE_ACCEPTANCE_WORKSPACE="$directory/macos-image/runs/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/acceptance"
-  IMAGE_CACHE_ROOT="$directory/macos-image/cache"
+
+  if [[ ${IMAGE_RELEASE:-false} == true ]]; then
+    [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]] || return 1
+    IMAGE_RELEASE_WORKSPACE="$HOME/.local/share/macos-image/releases/$GITHUB_RUN_ID"
+    if [[ -n ${IMAGE_STORAGE_DIRECTORY:-} ]]; then
+      IMAGE_RELEASE_WORKSPACE="$directory/macos-image/runs/release-$GITHUB_RUN_ID"
+    fi
+    IMAGE_BUILD_WORKSPACE="$IMAGE_RELEASE_WORKSPACE/build"
+    IMAGE_ACCEPTANCE_WORKSPACE="$IMAGE_RELEASE_WORKSPACE/acceptance"
+  fi
 }
 
 image_storage_require_directory() {

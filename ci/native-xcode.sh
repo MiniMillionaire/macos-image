@@ -1,0 +1,94 @@
+#!/bin/bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+cd "$root"
+source "$root/ci/image-storage.sh"
+image_storage_paths
+work="$IMAGE_BUILD_WORKSPACE"
+evidence="$RUNNER_TEMP/offline-evidence/xcode"
+configuration="$root/config/miso/$IMAGE_PROFILE"
+miso=$(command -v miso)
+reference=$(jq -er '.nativeBase | select(test("^ghcr[.]io/minimillionaire/[a-z0-9-]+-base@sha256:[0-9a-f]{64}$"))' "$configuration/profile.json")
+image_storage_require_directory "$work"
+image_storage_require_directory "$IMAGE_CACHE_ROOT/native-parents"
+mkdir -p "$work/bin" "$work/images" "$work/tart/vms" "$evidence"
+snapshot() { stat -f '%i %z %b %.9Fm %.9Fc' "$1/"{disk.img,nvram.bin,config.json}; }
+privileged() {
+  if [[ -n ${MISO_ROOT_COMMAND:-} ]]; then "$MISO_ROOT_COMMAND" "$@"; else sudo -n "$@"; fi
+}
+export TART_HOME="$work/tart" TART_NO_AUTO_PRUNE=1 PACKER_CONFIG="$root/config/packer.json"
+export NATIVE_XCODE_CONSTRUCTION=true
+options=(--config "$configuration/xcode-$XCODE_VERSION.json")
+if [[ "$XCODE_FLAVOR" == slim ]]; then options+=(--slim); fi
+miso xcode defaults "${options[@]}" > "$evidence/xcode-$XCODE_VERSION.json"
+xcode="$evidence/xcode-$XCODE_VERSION.json"
+jq --argjson platforms "$(jq .platforms "$xcode")" \
+  '.runtimes |= map(select(.platform as $platform | $platforms | index($platform)))' \
+  "$configuration/xcode-$XCODE_VERSION-inputs.json" > "$evidence/xcode-$XCODE_VERSION-inputs.json"
+requirements="$evidence/xcode-$XCODE_VERSION-inputs.json"
+filename=$(jq -er '.archive.path | select(test("^Xcode_[a-zA-Z0-9._-]+[.]xip$"))' "$requirements")
+digest=$(jq -er '.archive.sha256 | select(test("^[0-9a-f]{64}$"))' "$requirements")
+bytes=$(jq -er '.archive.bytes | select(type == "number" and . > 0 and . == floor)' "$requirements")
+parent=$(/bin/bash "$root/ci/native-parent.sh" "$reference" "$IMAGE_CACHE_ROOT/native-parents" "$work" "$evidence")
+snapshot "$parent/vm" > "$evidence/parent-before.txt"
+privileged "$miso" bundle configure-system "$parent/vm" --profile "$root/config/miso/native-system.json" \
+  --output "$work/parent-policy" > "$evidence/parent-policy.json"
+privileged chown -R "$(id -u):$(id -g)" "$work/parent-policy"
+mv "$work/parent-policy/vm" "$work/tart/vms/candidate"
+image_storage_require_directory "$IMAGE_CACHE_ROOT/xcode-archives"
+archive="$IMAGE_CACHE_ROOT/xcode-archives/$digest.xip"
+go build -trimpath -o "$work/bin/image-artifact" ./cmd/image-artifact
+if [[ -f "$archive.state" ]]; then
+  [[ ! -L "$archive" && $(stat -f '%i %z %.9Fm %.9Fc' "$archive") == "$(cat "$archive.state")" ]] || exit 1
+else
+  export NATIVE_XCODE_ARCHIVE_URL="${MISO_XCODE_BASE_URL:?}/$filename"
+  "$work/bin/image-artifact" fetch --url-env NATIVE_XCODE_ARCHIVE_URL --output "$archive" \
+    --sha256 "$digest" --size "$bytes" --timeout 14400 --ca-file /opt/homebrew/etc/openssl@3/cert.pem
+  unset NATIVE_XCODE_ARCHIVE_URL
+  stat -f '%i %z %.9Fm %.9Fc' "$archive" > "$archive.state.pending"
+  mv "$archive.state.pending" "$archive.state"
+fi
+tart set candidate --cpu 4 --memory 8192 --disk-size 220 --relocate-recovery
+finish() {
+  local status=$?
+  trap - EXIT
+  if ! tart get candidate --format json | jq -e '.State == "stopped" and .Running == false' >/dev/null; then
+    tart stop candidate --timeout 30 > "$evidence/stop.log" 2>&1 || status=1
+    status=1
+  fi
+  snapshot "$parent/vm" > "$evidence/parent-after.txt"
+  cmp "$evidence/parent-before.txt" "$evidence/parent-after.txt" || status=1
+  exit "$status"
+}
+trap finish EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+version=$(jq -er .version "$xcode")
+args=(-var vm_name=candidate -var disk_size_gb=220 -var "xcode_version=$version" -var "xcode_archive=$archive"
+  -var guest_username=admin -var guest_password=admin -var "runtime_requirements=$(cat "$requirements")"
+  -var "xcode_components=$(jq -c .components "$xcode")" -var "xcode_platforms=$(jq -c .platforms "$xcode")"
+  -var "xcode_excluded_platforms=$(jq -c '["iOS","watchOS","tvOS","visionOS"] - .platforms' "$xcode")" -var xcode_platform_architecture=arm64)
+packer validate "${args[@]}" templates/xcode.pkr.hcl > "$evidence/packer-validation.log"
+"$work/bin/image-artifact" run --timeout 18000 -- packer build -color=false "${args[@]}" templates/xcode.pkr.hcl \
+  > "$evidence/xcode-install.log" 2>&1
+if [[ "$XCODE_FLAVOR" == slim ]]; then
+  args=(-var vm_name=candidate -var "xcode_version=$version" -var guest_username=admin -var guest_password=admin
+    -var "xcode_platforms=$(jq -c .platforms "$xcode")" -var "xcode_excluded_platforms=$(jq -c '["iOS","watchOS","tvOS","visionOS"] - .platforms' "$xcode")")
+  "$work/bin/image-artifact" run --timeout 7200 -- packer build -color=false "${args[@]}" templates/slim-xcode.pkr.hcl \
+    > "$evidence/slim.log" 2>&1
+fi
+/bin/bash "$root/ci/xcode-components.sh" "$TART_HOME/vms/candidate" "$xcode" "$requirements" "$work/native-components"
+cp -R "$work/native-components/evidence" "$evidence/native-components"
+cp -R "$work/native-components/evidence/macos-image-components/cloud/." "$evidence/"
+mv "$evidence/runtime-requirements.json" "$requirements"
+output="$work/native-components/vm"
+if [[ "$XCODE_FLAVOR" == slim ]]; then
+  jq .profile.system "$xcode" > "$evidence/system-policy.json"
+  privileged "$miso" bundle configure-system "$output" --output "$work/system-policy" --profile "$evidence/system-policy.json" \
+    > "$evidence/system-policy-result.json"
+  privileged chown -R "$(id -u):$(id -g)" "$work/system-policy"
+  output="$work/system-policy/vm"
+fi
+mv "$output" "$work/images/xcode"
+privileged /bin/bash "$root/ci/shrink-image.sh" "$work/images/xcode" "$evidence/disk-shrink.json"
+privileged chown "$(id -u):$(id -g)" "$evidence/disk-shrink.json"

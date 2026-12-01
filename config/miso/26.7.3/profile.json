@@ -4,5 +4,7 @@
     "version": "26.7.3",
     "build": "25G342"
   },
-  "repository": "ghcr.io/minimillionaire/macos-tahoe"
+  "repository": "ghcr.io/minimillionaire/macos-tahoe",
+  "updateProfile": "tahoe-26.7.3.env",
+  "nativeBase": "ghcr.io/minimillionaire/macos-tahoe-base@sha256:2fb593d9c0477627ea8d3ebfa018ed80bc8f3cefdd8ccde573dc0a3ba15f1e34"
 }

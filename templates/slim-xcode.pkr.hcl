@@ -62,6 +62,7 @@ build {
       "XCODE_VERSION=${var.xcode_version}",
     ]
     scripts = [
+      "scripts/guest/compress-xcode.sh",
       "scripts/guest/slim-xcode.sh",
       "scripts/guest/verify-xcode.sh",
     ]

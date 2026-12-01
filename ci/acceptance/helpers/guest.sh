@@ -1,22 +1,22 @@
 #!/bin/bash
 set -euo pipefail
 sw_vers
-[[ $(sw_vers -productVersion) == "$EXPECTED_VERSION" ]]
-[[ $(sw_vers -buildVersion) == "$EXPECTED_BUILD" ]]
-[[ $(id -un) == admin ]]
-[[ $(sudo -n id -u) == 0 ]]
-[[ $(stat -f %Su /dev/console) == admin ]]
+[[ $(sw_vers -productVersion) == "$EXPECTED_VERSION" ]] || exit 1
+[[ $(sw_vers -buildVersion) == "$EXPECTED_BUILD" ]] || exit 1
+[[ $(id -un) == admin ]] || exit 1
+[[ $(sudo -n id -u) == 0 ]] || exit 1
+[[ $(stat -f %Su /dev/console) == admin ]] || exit 1
 dseditgroup -o checkmember -m admin admin
 sudo -n launchctl print system/com.openssh.sshd
 sudo -n launchctl print system/com.apple.screensharing
-[[ $(xcode-select -p) == /Library/Developer/CommandLineTools ]]
+[[ $(xcode-select -p) == /Library/Developer/CommandLineTools ]] || exit 1
 xcrun --sdk macosx --show-sdk-version
 xcrun --sdk macosx --show-sdk-build-version
 xcrun clang --version
 xcrun swift --version
 sdk=$(xcrun --sdk macosx --show-sdk-version)
-[[ "${sdk%%.*}" == "${EXPECTED_VERSION%%.*}" ]]
-[[ ! -e /Applications/Xcode.app ]]
+[[ "${sdk%%.*}" == "${EXPECTED_VERSION%%.*}" ]] || exit 1
+[[ ! -e /Applications/Xcode.app ]] || exit 1
 scratch=$(mktemp -d /tmp/miso-acceptance.XXXXXX)
 trap 'rm -rf "$scratch"' EXIT
 cat > "$scratch/smoke.c" <<'EOF'

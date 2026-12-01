@@ -140,28 +140,28 @@ exercise() {
   local phase=$1 pid data ready=false
   event "$phase create"
   udid=$(bounded 30 xcrun simctl create "RuntimeStartup-$phase" "$type" "$runtime")
-  [[ "$udid" =~ ^[0-9A-Fa-f-]{36}$ ]]
+  [[ "$udid" =~ ^[0-9A-Fa-f-]{36}$ ]] || exit 1
   bounded 30 xcrun simctl boot "$udid"
   bounded 300 xcrun simctl bootstatus "$udid" -b
   event "$phase install"
   bounded 90 xcrun simctl install "$udid" "$root/RuntimeProbe.app"
   bounded 60 xcrun simctl launch --terminate-running-process "$udid" moe.uwucocoa.runtime-probe | tee "$root/$phase-launch.log"
   pid=$(sed -n 's/^moe\.uwucocoa\.runtime-probe: \([0-9][0-9]*\)$/\1/p' "$root/$phase-launch.log")
-  [[ "$pid" =~ ^[0-9]+$ && "$pid" -gt 1 ]]
+  [[ "$pid" =~ ^[0-9]+$ && "$pid" -gt 1 ]] || exit 1
   data=$(bounded 30 xcrun simctl get_app_container "$udid" moe.uwucocoa.runtime-probe data)
   for attempt in {1..120}; do
     kill -0 "$pid"
     if [[ -f "$data/Documents/scene-ready" ]]; then ready=true; break; fi
     sleep 0.5
   done
-  [[ "$ready" == true ]]
+  [[ "$ready" == true ]] || exit 1
   bounded 30 xcrun simctl get_app_container "$udid" moe.uwucocoa.runtime-probe app
   event "$phase xcodebuild-test"
   (cd "$root/RuntimeTests"; bounded 600 xcodebuild test -scheme RuntimeTests -destination "id=$udid" \
     -parallel-testing-enabled NO -derivedDataPath "$root/DerivedData" -resultBundlePath "$root/$phase.xcresult" \
     -quiet) > "$root/$phase-xcodebuild.log" 2>&1
   kill -0 "$pid"
-  [[ $(ps -p "$pid" -o comm=) == */RuntimeProbe.app/RuntimeProbe ]]
+  [[ $(ps -p "$pid" -o comm=) == */RuntimeProbe.app/RuntimeProbe ]] || exit 1
   bounded 30 xcrun simctl terminate "$udid" moe.uwucocoa.runtime-probe
   event "$phase passed"
   bounded 60 xcrun simctl shutdown "$udid"

@@ -25,6 +25,11 @@ variable "xcode_archive" {
   type = string
 }
 
+variable "runtime_requirements" {
+  type    = string
+  default = "null"
+}
+
 variable "xcode_components" {
   type    = list(string)
   default = []
@@ -69,12 +74,17 @@ build {
   provisioner "shell" {
     timeout          = "5m"
     environment_vars = ["TARGET_DISK_SIZE_GB=${var.disk_size_gb}"]
-    script           = "scripts/guest/verify-resize.sh"
+    scripts          = ["scripts/guest/grow-filesystem.sh", "scripts/guest/verify-resize.sh"]
   }
 
   provisioner "file" {
     source      = "data/Brewfile.xcode"
     destination = "/tmp/Brewfile.xcode"
+  }
+
+  provisioner "file" {
+    content     = var.runtime_requirements
+    destination = "/tmp/native-xcode-inputs.json"
   }
 
   provisioner "file" {

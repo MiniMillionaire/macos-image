@@ -1,0 +1,108 @@
+name: Build and release macOS image
+run-name: Release macOS ${{ inputs.macos_version }} ${{ inputs.image_type }} ${{ inputs.xcode_version }} ${{ inputs.xcode_flavor }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      macos_version:
+        description: macOS profile
+        type: string
+        required: true
+      image_type:
+        description: Image type
+        type: choice
+        options: [vanilla, base, xcode]
+        required: true
+      xcode_version:
+        description: Xcode configuration (Xcode images only)
+        type: string
+        default: ''
+      xcode_flavor:
+        description: Xcode flavor
+        type: choice
+        options: [full, slim]
+        default: full
+      parent_run_id:
+        description: Existing offline parent build run (IPSW profiles only, optional)
+        type: string
+        default: ''
+      publish:
+        description: Publish after successful acceptance
+        type: boolean
+        default: true
+      storage_directory:
+        description: Existing APFS storage directory (optional)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m5-image-acceptance
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.repository == 'MiniMillionaire/macos-image' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+      github.triggering_actor == (vars.TRUSTED_ACTOR || 'cocoa-xu')
+    runs-on: [self-hosted, macOS, ARM64, macos-image-secondary]
+    timeout-minutes: 1440
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IMAGE_PROFILE: ${{ inputs.macos_version }}
+      TARGET_VARIANT: ${{ inputs.image_type }}
+      XCODE_VERSION: ${{ inputs.xcode_version }}
+      XCODE_FLAVOR: ${{ inputs.xcode_flavor }}
+      PARENT_RUN: ${{ inputs.parent_run_id }}
+      MISO_VERSION: 0.5.21
+      MISO_TRANSFER_CONCURRENCY: ${{ vars.MISO_TRANSFER_CONCURRENCY || '8' }}
+      MISO_ROOT_COMMAND: ${{ vars.MISO_ROOT_COMMAND }}
+      IMAGE_STORAGE_DIRECTORY: ${{ inputs.storage_directory || vars.IMAGE_STORAGE_DIRECTORY }}
+      TART_VERSION: 2.40.1
+      MISO_BOOT_CYCLES: '2'
+      RELEASE_PUBLISH: ${{ inputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: cocoa-xu/miso@v0.5.21
+        with:
+          version: 0.5.21
+          xcode-base-url: ${{ inputs.image_type == 'xcode' && secrets.XCODE_BASE_URL || '' }}
+      - uses: oras-project/setup-oras@v2
+        with:
+          version: 1.3.4
+      - name: Construct and shrink image
+        run: bash ci/release-image.sh build
+      - name: Run complete acceptance on an independent local clone
+        run: bash ci/release-image.sh accept
+      - name: Publish accepted image and stable aliases
+        if: inputs.publish
+        env:
+          MISO_REGISTRY_USERNAME: ${{ github.actor }}
+          MISO_REGISTRY_PASSWORD: ${{ github.token }}
+        run: bash ci/release-image.sh publish
+      - name: Retire completed image payloads
+        run: bash ci/release-image.sh cleanup
+      - name: Collect release evidence
+        if: always()
+        run: bash ci/release-image.sh collect
+      - name: Preserve release evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.RELEASE_EVIDENCE }}
+          retention-days: 30

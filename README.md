@@ -2,7 +2,14 @@
 
 This repository builds macOS VM images offline with [MISO](https://github.com/cocoa-xu/miso) and publishes Tart-compatible OCI images to GHCR.
 
-Start **Build offline macOS images** from GitHub Actions.
+For a complete release, start **Build and release macOS image** from GitHub
+Actions. It constructs and shrinks the image, tests an independent local APFS
+clone, publishes only after acceptance, and updates eligible stable aliases.
+The workflow retains stage timings and supports retries on the same self-hosted
+runner. See [Automated release](docs/releases.md#automated-release) for inputs,
+runner requirements, native update profiles, and retention.
+
+The separate candidate workflow remains available as **Build offline macOS images**.
 Select `macos_version` (currently `27.0.1`) and `image_type`:
 `vanilla`, `base`, or `xcode`. Missing parents are built once in order,
 **Vanilla → Base → Xcode**, on the same runner. Set `parent_run_id` to reuse a previous

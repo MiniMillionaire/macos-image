@@ -6,10 +6,10 @@ configuration="$work/xcode.json"
 requirements="$work/requirements.json"
 version=$(jq -er .version "$configuration")
 build=$(jq -er .build "$configuration")
-[[ "$version" =~ ^[0-9]+([.][0-9]+)*$ && "$build" =~ ^[0-9]+[A-Z][0-9]+[a-z]?$ ]]
+[[ "$version" =~ ^[0-9]+([.][0-9]+)*$ && "$build" =~ ^[0-9]+[A-Z][0-9]+[a-z]?$ ]] || exit 1
 application="/Applications/Xcode_$version.app"
 sudo -n xcode-select --switch "$application/Contents/Developer"
-[[ $(xcodebuild -version) == "$(printf 'Xcode %s\nBuild version %s' "$version" "$build")" ]]
+[[ $(xcodebuild -version) == "$(printf 'Xcode %s\nBuild version %s' "$version" "$build")" ]] || exit 1
 sudo -n xcodebuild -license accept
 sudo -n xcodebuild -runFirstLaunch
 xcrun simctl list runtimes -j > "$work/runtimes-before.json"
@@ -17,7 +17,7 @@ xcrun simctl runtime list -j > "$work/before.json"
 jq --slurpfile requirements "$requirements" -f "$work/runtime-removals.jq" \
   "$work/before.json" > "$work/remove.json"
 while IFS= read -r identifier; do
-  [[ "$identifier" =~ ^[0-9A-Fa-f-]{36}$ ]]
+  [[ "$identifier" =~ ^[0-9A-Fa-f-]{36}$ ]] || exit 1
   xcrun simctl runtime delete "$identifier"
 done < <(jq -r '.[].identifier' "$work/remove.json")
 removed=false
@@ -89,3 +89,8 @@ xcodebuild -checkFirstLaunchStatus
 jq -n --slurpfile configuration "$configuration" --slurpfile images "$work/after.json" \
   '{method:"xcodebuild",configuration:$configuration[0],runtimes:[$images[0][] |
     {identifier,runtimeIdentifier,build,version,kind,state}],completed:true}' > "$work/receipt.json"
+if [[ -f "$work/record-installed-xcode.py" ]]; then
+  source "$HOME/.zprofile"
+  export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+  python3 "$work/record-installed-xcode.py"
+fi

@@ -1,6 +1,65 @@
 # Publishing
 
-All new images use MISO. The repository has three manually dispatched workflows:
+## Automated release
+
+Run **Build and release macOS image** from `main` as the trusted repository actor.
+Choose the macOS profile, `vanilla`, `base`, or `xcode`, and the configured Xcode
+version and flavor when applicable. Set `publish: false` to construct and accept
+without changing registry tags. The job uses the existing self-hosted Apple
+silicon runner and its authorized `MISO_ROOT_COMMAND`. Packer with the pinned
+Tart plugin, Go, Tart, Xcode command-line tools and Homebrew OpenSSL must be
+available on that runner. `XCODE_BASE_URL` remains a repository secret.
+
+For an IPSW-based derivative, `parent_run_id` can reuse an existing offline build
+whose matching evidence artifact remains available. Base uses a Vanilla parent;
+Xcode uses a Base parent. Parent identity and provenance use the existing import
+checks, and successful construction retains the imported parent cache. Leave it
+empty to construct the required parents in the same job. Native Tahoe Xcode
+profiles already select their pinned Base without a parent run ID.
+
+The job performs construction, mandatory logical disk shrinking, two cold boots,
+functional acceptance, publication, eligible stable aliases, and payload cleanup.
+Acceptance uses a separate APFS clone of the local result, avoiding a candidate
+upload and download. Existing version tags require matching publication receipts;
+this workflow does not replace previously released images. Prereleases never
+advance stable aliases, and older stable backfills cannot lower `latest`.
+
+IPSW profiles retain the MISO construction path. Profiles with `updateProfile`
+use the existing pinned native installer or software-update route. Construction
+finishes post-upgrade setup, prepares inherited tool metadata and screen-capture
+permissions, removes inherited Rosetta, and shuts down before acceptance. The
+acceptance clone receives no interactive repair. Tahoe Xcode profiles use their
+digest-pinned `nativeBase`, the pinned XIP in their input configuration, native
+Xcode component installation, and the same functional acceptance scripts.
+Both native routes apply the declared image system policy to a separate parent
+clone before its first boot, renewing the inherited Gatekeeper rearm timestamp.
+
+Use **Re-run failed jobs** on the same runner to reuse an unchanged completed
+construction or acceptance. The durable recipe must still match the commit,
+profile, MISO version and publication mode. An interrupted construction restarts
+from its pinned cached inputs. A failed upload keeps the accepted source for
+retry; completed publication and interrupted cleanup do not rebuild it. Source
+mutation fails closed. Active or mounted disks cannot be removed by cleanup.
+
+Set `storage_directory` to an existing APFS directory, or use the repository's
+`IMAGE_STORAGE_DIRECTORY` variable. Otherwise durable release workspaces live in
+`~/.local/share/macos-image/releases/<run-id>`. Successful Xcode and Vanilla
+payloads are retired; the accepted Base source remains available for derivatives.
+Failed runs retain their evidence and current payloads for diagnosis and retry.
+
+The `release-<run-id>-<attempt>` artifact contains acceptance records, component
+receipts, construction evidence, and `stages.jsonl` with elapsed seconds and exit
+codes. Each stage also retains `/usr/bin/time -lp` resource counters, including
+CPU time, maximum resident set size and block I/O operations. These describe the
+measured process tree; work delegated to an external privilege service is not
+included in its memory and I/O counters. MISO journal summaries preserve their
+existing timing metadata. Nested
+timings such as execution-environment preparation and its file-copy time must
+not be added together. No extra whole-image hash pass is introduced for timing.
+
+## Separate candidate workflows
+
+The existing build, verification and promotion workflows remain available:
 
 | Workflow | Purpose |
 | --- | --- |
@@ -70,7 +129,8 @@ On the stopped image, apply the same capture and input policy as MISO with
 with `scripts/remove-rosetta`, then shrink and accept the image against the current
 requirements.
 The corresponding `config/miso/<version>/profile.json` supplies publication
-identity only; it is not an input to the offline IPSW build workflow.
+identity and the automated native route; it is not an input to the offline IPSW
+build workflow.
 
 Build artifacts retain the intermediate `offline-source-manifest.json` and
 `offline-export.json` separately from the native component receipt. Their disk

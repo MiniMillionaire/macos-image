@@ -59,6 +59,7 @@ func verifyFile(path, expected string, size int64) error {
 func fetch(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("fetch", flag.ContinueOnError)
 	source := flags.String("url", "", "HTTPS download URL")
+	sourceEnv := flags.String("url-env", "", "Environment variable containing the private HTTPS download URL")
 	output := flags.String("output", "", "Verified destination file")
 	hash := flags.String("sha256", "", "Expected SHA-256")
 	size := flags.Int64("size", 0, "Expected size in bytes")
@@ -66,6 +67,12 @@ func fetch(ctx context.Context, args []string) error {
 	seconds := flags.Int("timeout", 2700, "Maximum download duration in seconds")
 	if err := flags.Parse(args); err != nil {
 		return err
+	}
+	if *sourceEnv != "" {
+		if *source != "" || !regexp.MustCompile(`\A[A-Z_][A-Z0-9_]*\z`).MatchString(*sourceEnv) {
+			return errors.New("specify one download URL source")
+		}
+		*source = os.Getenv(*sourceEnv)
 	}
 	u, err := url.Parse(*source)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil ||
@@ -103,7 +110,10 @@ func fetch(ctx context.Context, args []string) error {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		if errors.Is(err, context.DeadlineExceeded) {
+			return errors.New("download request timed out")
+		}
+		return errors.New("download request failed")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

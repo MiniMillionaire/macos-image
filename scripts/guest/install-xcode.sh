@@ -2,9 +2,8 @@
 set -euo pipefail
 
 eval "$(/opt/homebrew/bin/brew shellenv)"
-brew update
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_INSTALL_CLEANUP=1
 brew pin tart-guest-agent
-brew upgrade
 brew install xcodes
 
 archive="/Users/$GUEST_USERNAME/Downloads/Xcode_$XCODE_VERSION.xip"
@@ -20,48 +19,39 @@ fi
 rm -f "$archive"
 sudo xcode-select --switch "$target"
 sudo xcodebuild -license accept
-xcodebuild -runFirstLaunch
+sudo -n xcodebuild -runFirstLaunch
 
-brew bundle --file=/tmp/Brewfile.xcode
+sed '/^cask /d' /tmp/Brewfile.xcode > /tmp/Brewfile.xcode-formulae
+brew bundle --no-upgrade --file=/tmp/Brewfile.xcode-formulae
+grep '^cask ' /tmp/Brewfile.xcode > /tmp/Brewfile.xcode-casks
+env -u HOMEBREW_NO_INSTALL_FROM_API brew bundle --no-upgrade --file=/tmp/Brewfile.xcode-casks
 mise use --global --pin tuist@latest
 grep -Fqx 'export PATH="$HOME/.local/share/mise/shims:$PATH"' "$HOME/.zprofile" ||
   printf '%s\n' 'export PATH="$HOME/.local/share/mise/shims:$PATH"' >> "$HOME/.zprofile"
 export PATH="$HOME/.local/share/mise/shims:$PATH"
 tuist version
 
-runtime_directory=$(mktemp -d "$HOME/Downloads/macos-image-runtimes.XXXXXX")
 download_runtime() {
-  local attempt delay
-  local max_attempts=4
-  local retry_seconds=30
-  for ((attempt = 1; attempt <= max_attempts; attempt++)); do
-    if [[ -n "$XCODE_PLATFORM_ARCHITECTURE" ]]; then
-      xcodebuild "$@" -exportPath "$runtime_directory" -architectureVariant "$XCODE_PLATFORM_ARCHITECTURE" && return
-    else
-      xcodebuild "$@" -exportPath "$runtime_directory" && return
-    fi
-    (( attempt < max_attempts )) || return 1
-    delay=$((attempt * retry_seconds))
-    printf 'Retrying Xcode platform download in %d seconds\n' "$delay"
-    sleep "$delay"
+  local attempt
+  for attempt in 1 2 3 4; do
+    if xcodebuild "$@" -architectureVariant "${XCODE_PLATFORM_ARCHITECTURE:-arm64}"; then return; fi
+    (( attempt < 4 )) || return 1
+    sleep "$((attempt * 30))"
   done
 }
-if [[ -n "$XCODE_PLATFORMS" ]]; then
+if [[ -f /tmp/native-xcode-inputs.json ]]; then jq . /tmp/native-xcode-inputs.json >/dev/null; fi
+if [[ -f /tmp/native-xcode-inputs.json ]] && jq -e '. != null' /tmp/native-xcode-inputs.json >/dev/null; then
+  jq -er '.runtimes[] | [.platform,.build] | @tsv' /tmp/native-xcode-inputs.json > /tmp/native-runtime-builds.tsv
+  while IFS=$'\t' read -r platform build; do
+    download_runtime -downloadPlatform "$platform" -buildVersion "$build"
+  done < /tmp/native-runtime-builds.tsv
+  rm /tmp/native-runtime-builds.tsv
+elif [[ -n "$XCODE_PLATFORMS" ]]; then
   IFS=',' read -ra platforms <<< "$XCODE_PLATFORMS"
-  for platform in "${platforms[@]}"; do
-    download_runtime -downloadPlatform "$platform"
-  done
+  for platform in "${platforms[@]}"; do download_runtime -downloadPlatform "$platform"; done
 else
   download_runtime -downloadAllPlatforms
 fi
-runtime_count=0
-while IFS= read -r -d '' runtime; do
-  xcodebuild -importPlatform "$runtime"
-  rm -f "$runtime"
-  runtime_count=$((runtime_count + 1))
-done < <(find "$runtime_directory" -type f -name '*.dmg' -print0)
-test "$runtime_count" -gt 0
-rm -rf "$runtime_directory"
 
 if [[ -n "$XCODE_EXCLUDED_PLATFORMS" ]]; then
   IFS=',' read -ra excluded_platforms <<< "$XCODE_EXCLUDED_PLATFORMS"

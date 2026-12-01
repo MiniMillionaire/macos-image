@@ -43,7 +43,7 @@ printf 'SIM_DEVICE_TYPE=%s RUNTIME=%s BUILD=%s\n' "$type" "$identifier" "$build"
 printf "SIM_EVENT=create PLATFORM=%s TIME=%s\n" "$platform" "$(date -u +%FT%TZ)"
 name="MISO-$platform-$(uuidgen)"
 udid=$(xcrun simctl create "$name" "$type" "$identifier")
-[[ "$udid" =~ ^[0-9A-F-]{36}$ ]]
+[[ "$udid" =~ ^[0-9A-F-]{36}$ ]] || exit 1
 finish() {
   result=$?
   trap - EXIT

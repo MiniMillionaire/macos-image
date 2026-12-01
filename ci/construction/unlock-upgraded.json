@@ -1,0 +1,11 @@
+{
+  "width": 1024,
+  "height": 768,
+  "actions": [
+    {"click": {"x": 512, "y": 688}},
+    {"chord": ["command", "a"]},
+    {"text": "${GUEST_PASSWORD}"},
+    {"key": "enter"},
+    {"wait": "20s"}
+  ]
+}

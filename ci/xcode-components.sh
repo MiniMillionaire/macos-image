@@ -5,9 +5,9 @@ source=${1:?Source Tart image required}
 configuration=${2:?Xcode configuration required}
 requirements=${3:?Runtime requirements required}
 work=${4:?Output directory required}
-[[ "$source" == /* && "$work" == /* && ! -e "$work" && ! -L "$source" ]]
+[[ "$source" == /* && "$work" == /* && ! -e "$work" && ! -L "$source" ]] || exit 1
 for file in disk.img nvram.bin config.json; do
-  [[ -f "$source/$file" && ! -L "$source/$file" ]]
+  [[ -f "$source/$file" && ! -L "$source/$file" ]] || exit 1
 done
 mkdir -p "$work/tart/vms" "$work/evidence"
 export TART_HOME="$work/tart" TART_NO_AUTO_PRUNE=1
@@ -56,7 +56,7 @@ vm_pid=$!
 printf '%s\n' "$vm_pid" > "$work/evidence/vm.pid"
 tart ip builder --wait 180 > "$work/evidence/ip.txt"
 ip=$(cat "$work/evidence/ip.txt")
-[[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 options=(-F /dev/null -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$work/evidence/known_hosts"
   -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=3
   -o PubkeyAuthentication=no -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1)
@@ -67,7 +67,7 @@ for attempt in {1..120}; do
   kill -0 "$vm_pid" || exit 1
   sleep 0.5
 done
-[[ "$ready" == true ]]
+[[ "$ready" == true ]] || exit 1
 remote 'mkdir /private/tmp/macos-image-components'
 scp "${options[@]}" "$configuration" "admin@$ip:/private/tmp/macos-image-components/xcode.json"
 scp "${options[@]}" "$requirements" "admin@$ip:/private/tmp/macos-image-components/requirements.json"
@@ -75,6 +75,10 @@ scp "${options[@]}" "$root/ci/acceptance/helpers/runtime-inventory.jq" \
   "admin@$ip:/private/tmp/macos-image-components/runtime-inventory.jq"
 scp "${options[@]}" "$root/ci/xcode-runtime-removals.jq" \
   "admin@$ip:/private/tmp/macos-image-components/runtime-removals.jq"
+if [[ ${NATIVE_XCODE_CONSTRUCTION:-false} == true ]]; then
+  scp "${options[@]}" "$root/ci/construction/record-installed-xcode.py" \
+    "admin@$ip:/private/tmp/macos-image-components/record-installed-xcode.py"
+fi
 result=0
 remote '/usr/bin/perl -e '\''alarm 10800; exec @ARGV'\'' /bin/bash -s' \
   < "$root/ci/guest-xcode-components.sh" > "$work/evidence/install.log" 2>&1 || result=$?

@@ -4,7 +4,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 fixture=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$fixture"' EXIT
 mkdir -p "$fixture/ci" "$fixture/config/miso/test" "$fixture/bin"
-cp "$root/ci/"{offline-profile.sh,promote-offline-image.sh,cleanup-offline-candidates.sh} "$fixture/ci/"
+cp "$root/ci/"{offline-profile.sh,promote-offline-image.sh,cleanup-offline-candidates.sh,disk-shrink.jq} "$fixture/ci/"
 source "$fixture/ci/offline-profile.sh"
 export FIXTURE="$fixture" PATH="$fixture/bin:$PATH" IMAGE_PROFILE=test VARIANT=vanilla
 export GITHUB_ACTOR=cocoa-xu GH_TOKEN=fixture GITHUB_STEP_SUMMARY="$fixture/summary"
@@ -37,6 +37,8 @@ reset_fixture() {
 make_receipt() {
   jq -n --slurpfile profile "$profile" --arg digest "$DIGEST" '
     {target:$profile[0].target,variant:"vanilla",reference:("ghcr.io/minimillionaire/test-vanilla@"+$digest),
+     diskShrink:{version:1,minimumBytes:1000000000,reserveBytes:8589934592,stepBytes:10000000000,
+       targetBytes:10000000000,afterBytes:10000003072,beforeBytes:20000000000,diskState:"fixture"},
      constructionVMStarted:false,anonymousDownloadVerified:true,buildRun:"https://example.test/runs/123",
      runtime:{exitCode:0,vmStopped:true,sourceUnchanged:true,rosettaInstalled:false,manualGuestRepair:false,
        checks:["credential-rotation-before-cold-boot","credential-rotation-after-cold-boot"]}}' > "$record"
@@ -47,13 +49,13 @@ reject() {
   if promote > "$fixture/rejection.log" 2>&1; then
     printf 'Unexpected promotion success: %s\n' "$1" >&2; exit 1
   fi
-  [[ ! -e "$fixture/registry-calls" ]]
+  [[ ! -e "$fixture/registry-calls" ]] || exit 1
 }
 printf '%s\n' '{"target":{"version":"27.0.1","build":"26A434"},"repository":"ghcr.io/minimillionaire/test"}' > "$profile"
 make_receipt
 reset_fixture
 promote
-[[ $(cat "$fixture/published") == 27.0.1 ]]
+[[ $(cat "$fixture/published") == 27.0.1 ]] || exit 1
 printf '%s\n' '{"target":{"version":"27.2","build":"26B118"},"publication":{"tag":"27.2-rc","prerelease":true},"repository":"ghcr.io/minimillionaire/test"}' > "$profile"
 make_receipt
 reject 'RC identity missing'
@@ -61,7 +63,7 @@ jq '. + {profile:"test",publication:{tag:"27.2-rc",prerelease:true}}' "$record" 
 cp "$fixture/valid-receipt" "$record"
 reset_fixture
 promote
-[[ $(cat "$fixture/published") == 27.2-rc ]]
+[[ $(cat "$fixture/published") == 27.2-rc ]] || exit 1
 for mutation in '.target.build="26B119"' '.profile="other"' '.publication.prerelease=false' '.publication.tag="27.2"'; do
   jq "$mutation" "$fixture/valid-receipt" > "$record"
   reject "$mutation"
@@ -80,7 +82,7 @@ export VARIANT=xcode XCODE_VERSION=27.2rc XCODE_FLAVOR=slim
 cat > "$fixture/bin/miso" <<'MOCK'
 #!/bin/bash
 set -euo pipefail
-[[ "$1" == xcode && "$2" == defaults ]]
+[[ "$1" == xcode && "$2" == defaults ]] || exit 1
 printf '{"version":"27.2","build":"27B48"}\n'
 MOCK
 chmod +x "$fixture/bin/miso"
@@ -89,7 +91,7 @@ jq '.variant="xcode" | .reference |= sub("test-vanilla";"test-slim-xcode") |
   "$fixture/valid-receipt" > "$fixture/config/miso/test/acceptance-slim-xcode-27.2rc.json"
 reset_fixture
 promote
-[[ $(cat "$fixture/published") == 27.2-rc-xcode27.2-rc ]]
+[[ $(cat "$fixture/published") == 27.2-rc-xcode27.2-rc ]] || exit 1
 printf '%s\n' 'PASS: Slim Xcode RC suffix preserves the macOS prerelease identity.'
 source "$root/ci/image-storage.sh"
 IMAGE_BUILD_WORKSPACE="$fixture/work"

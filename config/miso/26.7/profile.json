@@ -4,5 +4,6 @@
     "version": "26.7",
     "build": "25G229"
   },
-  "repository": "ghcr.io/minimillionaire/macos-tahoe"
+  "repository": "ghcr.io/minimillionaire/macos-tahoe",
+  "updateProfile": "tahoe-26.7.env"
 }

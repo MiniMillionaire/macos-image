@@ -627,6 +627,7 @@ collect() {
       while IFS= read -r -d '' path; do
         privileged cat "$path" | jq -c \
           '{operation,status,error,vmStarted,stage:.metadata.stage,
+            timings:(.metadata // {} | with_entries(select(.key | endswith("Seconds")))),
             downloadedIPSWRemoved:.metadata.downloadedIPSWRemoved,
             commands:[.commands[]|{name,startedAt,finishedAt,error,result}]}'
       done > "$evidence/$directory-journals.jsonl"

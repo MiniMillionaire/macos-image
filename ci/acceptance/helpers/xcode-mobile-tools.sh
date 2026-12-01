@@ -15,7 +15,7 @@ require_version() {
   output=$("$@")
   printf '%s\n' "$output"
   pattern="(^|[^[:digit:].])${version//./\.}([^[:digit:].]|$)"
-  [[ "$output" =~ $pattern ]]
+  [[ "$output" =~ $pattern ]] || exit 1
 }
 xcodes version
 require_version "$(expected applesimutils)" applesimutils --version

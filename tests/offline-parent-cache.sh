@@ -37,11 +37,18 @@ cat > "$root/ci/xcode-components.sh" <<'COMPONENTS'
 #!/bin/bash
 set -euo pipefail
 [[ "$1" == "$FIXTURE/temp/offline-image/images/xcode" &&
-   "$4" == "$FIXTURE/temp/offline-image/native-xcode" ]]
+   "$4" == "$FIXTURE/temp/offline-image/native-xcode" ]] || exit 1
 mkdir -p "$4/evidence"
 cp -R "$1" "$4/vm"
 printf '{"completed":true}\n' > "$4/evidence/native-components.json"
 COMPONENTS
+cat > "$root/ci/shrink-image.sh" <<'SHRINK'
+#!/bin/bash
+set -euo pipefail
+[[ "$1" == "$FIXTURE/temp/offline-image/images/xcode" && -f "$1/disk.img" &&
+   "$2" == "$FIXTURE/temp/offline-evidence/xcode/disk-shrink.json" ]] || exit 1
+printf '{}\n' > "$2"
+SHRINK
 TARGET_VARIANT=xcode
 VARIANT=xcode
 XCODE_VERSION=27.1-rc
@@ -113,29 +120,29 @@ finish_build() {
   mkdir -p "$work/xcode/final/image/bundle" "$work/xcode-inputs"
   printf '{}\n' > "$work/xcode/final/image/bundle/manifest.json"
   export_image
-  [[ ! -e "$work/xcode-inputs" && ! -e "$work/xcode" && -d "$images/xcode" ]]
+  [[ ! -e "$work/xcode-inputs" && ! -e "$work/xcode" && -d "$images/xcode" ]] || exit 1
 }
 new_job
 disk="$work/base/11-cleanup/bundle/disk.img"
 inode=$(stat -f %i "$disk")
 finish_build
-[[ ! -e "$disk" && $(stat -f %i "$parent_cache/bundle/disk.img") == "$inode" ]]
+[[ ! -e "$disk" && $(stat -f %i "$parent_cache/bundle/disk.img") == "$inode" ]] || exit 1
 cleanup
-[[ -d "$parent_cache/bundle" && ! -e "$work" ]]
+[[ -d "$parent_cache/bundle" && ! -e "$work" ]] || exit 1
 rm -r "$RUNNER_TEMP"
 new_job
-[[ $(stat -f %i "$disk") == "$inode" && ! -e "$parent_cache" ]]
+[[ $(stat -f %i "$disk") == "$inode" && ! -e "$parent_cache" ]] || exit 1
 jq -e '.reused == true' "$evidence/parent-download.json" >/dev/null
-[[ $(wc -l < "$fixture/transfers") -eq 1 && $(wc -l < "$fixture/imports") -eq 1 ]]
+[[ $(wc -l < "$fixture/transfers") -eq 1 && $(wc -l < "$fixture/imports") -eq 1 ]] || exit 1
 cleanup
-[[ -d "$parent_cache/bundle" ]]
+[[ -d "$parent_cache/bundle" ]] || exit 1
 rm -r "$RUNNER_TEMP"
 KEEP_PARENT_IMAGE=false
 new_job
-[[ $(stat -f %i "$disk") == "$inode" ]]
+[[ $(stat -f %i "$disk") == "$inode" ]] || exit 1
 finish_build
 cleanup
-[[ ! -e "$parent_cache" && ! -e "$work" && $(wc -l < "$fixture/transfers") -eq 1 ]]
+[[ ! -e "$parent_cache" && ! -e "$work" && $(wc -l < "$fixture/transfers") -eq 1 ]] || exit 1
 printf '%s\n' 'PASS: three jobs, one pull/import, same inode, retained after failure cleanup, removed by default on final job.'
 rm -r "$RUNNER_TEMP"
 KEEP_PARENT_IMAGE=true
@@ -145,13 +152,13 @@ cp "$parent_cache/identity.json" "$fixture/identity.json"
 jq '.diskBytes += 1' "$fixture/identity.json" > "$parent_cache/identity.json"
 rm -r "$RUNNER_TEMP"
 new_job
-[[ $(wc -l < "$fixture/transfers") -eq 3 ]]
+[[ $(wc -l < "$fixture/transfers") -eq 3 ]] || exit 1
 cleanup
 printf '%s\n' 'PASS: changed identity replaces the old cache.'
 rm "$parent_cache/bundle/aux.bin"
 rm -r "$RUNNER_TEMP"
 new_job
-[[ $(wc -l < "$fixture/transfers") -eq 4 ]]
+[[ $(wc -l < "$fixture/transfers") -eq 4 ]] || exit 1
 cleanup
 printf '%s\n' 'PASS: incomplete cache is discarded and downloaded again.'
 first_cache="$parent_cache"
@@ -164,19 +171,19 @@ rm -r "$RUNNER_TEMP"
 new_job
 cleanup
 second_cache="$parent_cache"
-[[ "$first_cache" != "$second_cache" && -f "$first_cache/bundle/disk.img" && -f "$second_cache/bundle/disk.img" ]]
+[[ "$first_cache" != "$second_cache" && -f "$first_cache/bundle/disk.img" && -f "$second_cache/bundle/disk.img" ]] || exit 1
 cp "$fixture/original-publication.json" "$fixture/artifact/publication.json"
 rm -r "$RUNNER_TEMP"
 new_job
-[[ $(stat -f %i "$disk") == "$first_inode" && $(wc -l < "$fixture/transfers") -eq 5 ]]
+[[ $(stat -f %i "$disk") == "$first_inode" && $(wc -l < "$fixture/transfers") -eq 5 ]] || exit 1
 cleanup
 mv "$first_cache" "$legacy_parent_cache"
 rm -r "$RUNNER_TEMP"
 new_job
-[[ ! -e "$legacy_parent_cache" && $(stat -f %i "$disk") == "$first_inode" ]]
+[[ ! -e "$legacy_parent_cache" && $(stat -f %i "$disk") == "$first_inode" ]] || exit 1
 KEEP_PARENT_IMAGE=false
 cleanup
-[[ ! -e "$first_cache" && -f "$second_cache/bundle/disk.img" && $(wc -l < "$fixture/transfers") -eq 5 ]]
+[[ ! -e "$first_cache" && -f "$second_cache/bundle/disk.img" && $(wc -l < "$fixture/transfers") -eq 5 ]] || exit 1
 printf '%s\n' 'PASS: separate parents survive switching; legacy cache migrates without copying; default cleanup removes only the selected parent.'
 mkdir -p "$parent_cache"
 rm -r "$parent_cache"
@@ -184,7 +191,7 @@ mkdir -p "$work"
 cp "$fixture/identity.json" "$work/parent-identity.json"
 ln -s "$fixture/artifact" "$parent_cache"
 if (parent_cache_directory); then exit 1; fi
-[[ -f "$fixture/artifact/bundle-manifest.json" ]]
+[[ -f "$fixture/artifact/bundle-manifest.json" ]] || exit 1
 printf '%s\n' 'PASS: a symlink cache is rejected without deleting its target.'
 KEEP_PARENT_IMAGE=true
 if (BUILD_RUNNER_ENVIRONMENT=github-hosted; prepare) 2> "$fixture/retention-error"; then exit 1; fi
