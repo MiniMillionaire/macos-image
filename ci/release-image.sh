@@ -57,10 +57,10 @@ require_closed() {
   [[ -d "$directory" && ! -L "$directory" ]] || return 1
   privileged hdiutil info -plist | plutil -convert json -o - - | jq -e --arg prefix "$directory/" \
     '[.images[]? | select(."image-path" | startswith($prefix))] | length == 0' >/dev/null
-  find "$directory" -name disk.img -type f -print0 > "$state/disks.list"
+  privileged find "$directory" -name disk.img -type f -print0 > "$state/disks.list"
   while IFS= read -r -d '' disk; do
     status=0
-    opened=$(lsof -t "$disk") || status=$?
+    opened=$(privileged lsof -t "$disk") || status=$?
     [[ "$status" == 1 && -z "$opened" ]] || return 1
   done < "$state/disks.list"
 }

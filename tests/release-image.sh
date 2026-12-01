@@ -8,7 +8,7 @@ cp "$root/ci/"{release-image.sh,image-storage.sh,offline-profile.sh} "$fixture/c
 export FIXTURE="$fixture" HOME="$fixture/home" RUNNER_TEMP="$fixture/temp" PATH="$fixture/bin:$PATH"
 export IMAGE_PROFILE=test TARGET_VARIANT=base XCODE_FLAVOR=full XCODE_VERSION=''
 export GITHUB_RUN_ID=123 GITHUB_RUN_ATTEMPT=1 GITHUB_SHA=revision-one MISO_VERSION=0.5.20
-export GITHUB_STEP_SUMMARY="$fixture/summary" MISO_ROOT_COMMAND=/usr/bin/env RELEASE_PUBLISH=true
+export GITHUB_STEP_SUMMARY="$fixture/summary" MISO_ROOT_COMMAND="$fixture/bin/privileged" RELEASE_PUBLISH=true
 unset IMAGE_STORAGE_DIRECTORY PARENT_RUN
 printf '%s\n' '{"target":{"version":"27.2.1","build":"26B131"},"ipsw":"fixture","repository":"ghcr.io/minimillionaire/test"}' > "$fixture/config/miso/test/profile.json"
 cat > "$fixture/ci/offline-image.sh" <<'SCRIPT'
@@ -79,9 +79,20 @@ jq -n --arg path "${MOUNTED_DISK:-}" \
 SCRIPT
 cat > "$fixture/bin/lsof" <<'SCRIPT'
 #!/bin/bash
+if [[ ${REQUIRE_PRIVILEGED_INSPECTION:-false} == true && "$2" == */build/* && ${PRIVILEGED_INSPECTION:-false} != true ]]; then exit 13; fi
 if [[ ${OPEN_DISK:-false} == true ]]; then printf '123\n'; exit 0; fi
 if [[ ${OPEN_BUILD_DISK:-false} == true && "$2" == */build/* ]]; then printf '123\n'; exit 0; fi
 exit 1
+SCRIPT
+cat > "$fixture/bin/privileged" <<'SCRIPT'
+#!/bin/bash
+export PRIVILEGED_INSPECTION=true
+exec "$@"
+SCRIPT
+cat > "$fixture/bin/find" <<'SCRIPT'
+#!/bin/bash
+if [[ ${REQUIRE_PRIVILEGED_INSPECTION:-false} == true && "$1" == */build && ${PRIVILEGED_INSPECTION:-false} != true ]]; then exit 13; fi
+exec /usr/bin/find "$@"
 SCRIPT
 chmod +x "$fixture/bin/"*
 release() { /bin/bash "$fixture/ci/release-image.sh" "$@"; }
@@ -101,6 +112,7 @@ cp "$state/build/images/base/config.json" "$fixture/original-config"
 printf 'changed\n' >> "$state/build/images/base/config.json"
 reject build
 rm "$state/construction-state.txt"
+export REQUIRE_PRIVILEGED_INSPECTION=true
 release build
 export GITHUB_SHA=revision-two
 reject build
