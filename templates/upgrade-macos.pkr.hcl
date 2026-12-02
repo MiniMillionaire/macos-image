@@ -126,6 +126,7 @@ build {
     ]
     scripts = [
       "scripts/guest/finish-macos-upgrade.sh",
+      "scripts/guest/configure-upgrade-diagnostics.sh",
       "scripts/guest/configure-screen-sharing.sh",
     ]
   }

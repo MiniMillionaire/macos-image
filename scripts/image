@@ -790,6 +790,13 @@ install_macos() {
     -var "disk_size_gb=$build_disk_size_gb" \
     -var "guest_username=$guest_username" \
     -var "guest_password=$guest_password"
+  local image="${TART_HOME:-$HOME/.tart}/vms/$target"
+  local policy="$root_dir/scripts/configure-screen-sharing-policy.py"
+  if [[ -n ${MISO_ROOT_COMMAND:-} ]]; then
+    run_bounded 180 "$MISO_ROOT_COMMAND" python3 "$policy" "$image"
+  else
+    run_bounded 180 sudo -n python3 "$policy" "$image"
+  fi
   complete_post_upgrade_setup "$target"
 }
 
@@ -1276,6 +1283,8 @@ Vanilla and base pulls default to latest and also accept that version tag.
 Xcode pushes use MACOS_VERSION-xcodeXCODE_TAG; XCODE_TAG defaults to XCODE_VERSION.
 Xcode pulls also accept an Xcode version alias, or latest with XCODE_VERSION.
 Set XCODE_VERSION for prerelease Xcode tags.
+Native installer upgrades require host administrator access for Screen Sharing policy.
+MISO_ROOT_COMMAND may name an authorized privileged-command wrapper.
 EOF
 }
 
