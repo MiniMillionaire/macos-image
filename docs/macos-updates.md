@@ -71,6 +71,12 @@ contain the configured source version and build. The upgrade applies the
 stopped-image Screen Sharing policy before finishing setup. Administrator
 access is required for that policy and disk operations.
 
+The Base upgrade also seeds the existing SSH screen-capture grant's reminder
+through January 1, 2100, using the same preference schema as MISO Base images.
+This step checks the exact OS build, the reviewed `replayd` digest, and the
+existing TCC grant before preserving unrelated reminder entries. It does not
+add capture grants. A different OS implementation requires a new review.
+
 Both variants require separate disposable-clone acceptance, including two
 cold boots, SSH/VNC authentication and input, and credential persistence.
 Base additionally requires working development tools, TCC access, and Safari

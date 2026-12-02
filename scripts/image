@@ -873,6 +873,14 @@ build_base() {
         registry_pull base "$registry/macos-$MACOS_FAMILY-base@$BASE_SOURCE_DIGEST" "$target"
     fi
     install_macos "$target" "$upgrade_source_version" "$upgrade_source_build"
+    if [[ -n ${BASE_UPGRADE_TEMPLATE:-} ]]; then
+      packer_build "$BASE_UPGRADE_TEMPLATE" \
+        -var "vm_name=$target" \
+        -var "expected_version=$MACOS_VERSION" \
+        -var "expected_build=$MACOS_BUILD" \
+        -var "guest_username=$guest_username" \
+        -var "guest_password=$guest_password"
+    fi
     clean_desktop "$target" base
     shrink_vm "$target"
     verify_existing "$target" base
