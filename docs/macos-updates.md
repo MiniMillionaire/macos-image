@@ -48,6 +48,38 @@ the completed native state before shutdown. CI does not capture or interpret
 the framebuffer. A target without a verified mapping fails if Setup Assistant
 appears.
 
+## Sequoia 15.8.3 preservation
+
+The 15.8.3 / 24H241 profile preserves an exact full installer. Vanilla starts
+from the pinned 15.6.1 Vanilla image. Base starts from the pinned 15.8 Base
+image to retain its existing development tools and security configuration;
+it does not provision a new toolchain from the current Homebrew catalog.
+This preservation recipe uses native installation inside a clone and is an
+exception to the earlier rule of constructing each Base from the IPSW Vanilla.
+It does not provide an offline reconstruction guarantee.
+
+```sh
+export IMAGE_CONFIG=config/sequoia-15.8.3.env
+export REGISTRY=ghcr.io/minimillionaire
+scripts/image build vanilla
+scripts/image build base
+```
+
+`INSTALLER_PATH` can select an already archived installer; its size and SHA-256
+are checked before use. An optional source VM argument for `build base` must
+contain the configured source version and build. The upgrade applies the
+stopped-image Screen Sharing policy before finishing setup. Administrator
+access is required for that policy and disk operations.
+
+Both variants require separate disposable-clone acceptance, including two
+cold boots, SSH/VNC authentication and input, and credential persistence.
+Base additionally requires working development tools, TCC access, and Safari
+WebDriver. The `config/miso/15.8.3/profile.json` file identifies the accepted
+images for the existing local-publication workflow; it is not an offline
+construction profile. Publish the accepted files with the `local_publication`
+input of `promote-offline-image.yml` after registering their acceptance and
+disk-shrink receipts.
+
 ## Local investigation
 
 Run the commands below inside a disposable clone. Keep the source image stopped.

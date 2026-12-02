@@ -157,6 +157,11 @@ versions_match() {
 validate_configuration() {
   [[ "$IMAGE_PRERELEASE" == true || "$IMAGE_PRERELEASE" == false ]] ||
     die "Invalid prerelease value: $IMAGE_PRERELEASE"
+  if [[ -n ${BASE_SOURCE_PROFILE:-} || -n ${BASE_SOURCE_DIGEST:-} ]]; then
+    [[ -n ${VANILLA_SOURCE_PROFILE:-} ]] || die 'A Base upgrade requires an installer profile'
+    [[ ${BASE_SOURCE_PROFILE:-} =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die 'Invalid Base source profile'
+    [[ ${BASE_SOURCE_DIGEST:-} =~ ^sha256:[0-9a-f]{64}$ ]] || die 'Invalid Base source digest'
+  fi
   if [[ -n ${UPDATE_METHOD:-} ]]; then
     case "$UPDATE_METHOD" in
       softwareupdate) [[ "$UPDATE_TIMEOUT_SECONDS" == 5400 ]] || die 'Invalid software-update timeout' ;;
@@ -724,11 +729,15 @@ build_vanilla() {
 }
 
 load_upgrade_source() {
-  local source_config="$root_dir/config/$VANILLA_SOURCE_PROFILE.env"
+  local variant=${1:-vanilla}
+  local profile=$VANILLA_SOURCE_PROFILE
+  if [[ "$variant" == base ]]; then profile=$BASE_SOURCE_PROFILE; fi
+  local source_config="$root_dir/config/$profile.env"
   local source_family
   [[ -f "$source_config" && ! -L "$source_config" ]] || die 'Source profile is missing'
-  (source "$source_config" && test "$IMAGE_PRERELEASE" = false && test -n "${IPSW_SHA256:-}") ||
-    die 'The source must be an official IPSW profile'
+  (source "$source_config" && test "$IMAGE_PRERELEASE" = false &&
+    [[ "$variant" == base || -n ${IPSW_SHA256:-} ]]) ||
+    die 'The source must be stable; Vanilla requires an official IPSW profile'
   upgrade_source_config=$source_config
   upgrade_source_version=$(source "$source_config"; printf '%s' "$MACOS_VERSION")
   upgrade_source_build=$(source "$source_config"; printf '%s' "$MACOS_BUILD")
@@ -851,6 +860,24 @@ update_image() {
 }
 
 build_base() {
+  if [[ -n ${BASE_SOURCE_PROFILE:-} ]]; then
+    local target=${2:-$BASE_VM}
+    require_build_host
+    load_upgrade_source base
+    if [[ -n ${1:-} ]]; then
+      MACOS_VERSION="$upgrade_source_version" MACOS_BUILD="$upgrade_source_build" config_path="$upgrade_source_config" \
+        clone_vm "$1" "$target" base
+    else
+      [[ -n "$registry" ]] || die 'REGISTRY is required to download the pinned Base source image'
+      MACOS_VERSION="$upgrade_source_version" MACOS_BUILD="$upgrade_source_build" config_path="$upgrade_source_config" \
+        registry_pull base "$registry/macos-$MACOS_FAMILY-base@$BASE_SOURCE_DIGEST" "$target"
+    fi
+    install_macos "$target" "$upgrade_source_version" "$upgrade_source_build"
+    clean_desktop "$target" base
+    shrink_vm "$target"
+    verify_existing "$target" base
+    return
+  fi
   local source=${1:-$(default_source vanilla)}
   local target=${2:-$BASE_VM}
   prepare_base "$source" "$target"

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "target": {
+    "version": "15.8.3",
+    "build": "24H241"
+  },
+  "repository": "ghcr.io/minimillionaire/macos-sequoia"
+}
