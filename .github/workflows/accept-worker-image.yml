@@ -48,16 +48,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          repository: MiniMillionaire/mini-control
-          ref: ${{ inputs.worker_ref }}
-          path: worker-source
           persist-credentials: false
+      - name: Check out the private Worker repository
+        id: worker-checkout
+        working-directory: .
+        env:
+          WORKER_REF: ${{ inputs.worker_ref }}
+        run: bash ci/checkout-worker.sh "$WORKER_REF"
       - name: Validate inputs and runner
         run: |
           [[ -n "$IMAGE_REF" && -z "$SOURCE_DIRECTORY" || -z "$IMAGE_REF" && -n "$SOURCE_DIRECTORY" ]]
           [[ -S /var/run/minicontrol-ci/netd.sock ]]
           command -v swift
-          pkg-config --exists libzstd
       - name: Test disk expansion and delivery gates
         working-directory: worker-source/worker
         run: swift test --disable-automatic-resolution --filter 'VMGuestDiskExpanderTests|WorkstationManagerTests'
@@ -73,7 +75,7 @@ jobs:
           bash ci/worker-image-acceptance.sh "${args[@]}" 2>&1 |
             tee "$RUNNER_TEMP/worker-image-acceptance-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.log"
       - name: Record tested revision
-        if: always()
+        if: always() && steps.worker-checkout.outcome == 'success'
         run: |
           evidence="$RUNNER_TEMP/worker-image-acceptance-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir -p "$evidence"

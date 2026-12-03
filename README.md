@@ -56,6 +56,12 @@ Provision the runner's persistent network helper once using
 [Mini Control's acceptance setup](https://github.com/MiniMillionaire/mini-control/blob/main/ci/README.md).
 The guest defaults to `admin/admin`; use `guest_username` and the environment
 secret `WORKER_ACCEPTANCE_PASSWORD` for different credentials.
+The private Worker repository disables deploy keys. Its checkout uses the runner's
+existing `gh` credential helper for a fetch from the fixed Mini Control repository.
+Provision `gh` authentication with repository read access on the trusted runner
+account; credentials pass directly from the helper to Git and are not exported to
+workflow files or logs. The environment approval gate still applies. No personal
+token is copied into an Actions secret.
 
 macOS 27.0.1 Vanilla, Base and Xcode 27.1 RC (full or Slim) are available:
 
