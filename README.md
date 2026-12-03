@@ -45,6 +45,18 @@ It uses a disposable clone on the M5, displays download and test progress, and
 retains its results as an artifact. The `image-acceptance` environment requires
 Cocoa or a repository administrator to approve the job before it starts.
 
+For production Worker disk growth, dispatch **Verify Worker image startup** with
+either a digest-pinned `image_ref` or an existing, stopped `source_directory` on
+the runner. `worker_ref` selects the Mini Control revision (normally `main`). The
+job reuses the same runner and approval policy, tests an independent clone through
+the real Worker engine, checks expansion and APFS, cold-boots it again, and removes
+the clone. It saves machine-readable results and command output even on failure;
+no LLM or manual guest repair is involved. OCI downloads are cached across runs.
+Provision the runner's persistent network helper once using
+[Mini Control's acceptance setup](https://github.com/MiniMillionaire/mini-control/blob/main/ci/README.md).
+The guest defaults to `admin/admin`; use `guest_username` and the environment
+secret `WORKER_ACCEPTANCE_PASSWORD` for different credentials.
+
 macOS 27.0.1 Vanilla, Base and Xcode 27.1 RC (full or Slim) are available:
 
 ```shell

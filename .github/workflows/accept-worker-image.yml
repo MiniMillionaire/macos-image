@@ -1,0 +1,90 @@
+name: Verify Worker image startup
+run-name: Worker image acceptance (${{ inputs.worker_ref }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_ref:
+        description: Digest-pinned OCI image (leave empty when using a local source)
+        type: string
+        default: ''
+      source_directory:
+        description: Existing stopped template on the runner (alternative to OCI)
+        type: string
+        default: ''
+      worker_ref:
+        description: Mini Control commit or ref
+        type: string
+        default: main
+        required: true
+      guest_username:
+        description: Guest account (password uses WORKER_ACCEPTANCE_PASSWORD, default admin)
+        type: string
+        default: admin
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m5-image-acceptance
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'MiniMillionaire/macos-image' && github.ref == 'refs/heads/main'
+    environment: image-acceptance
+    runs-on: [self-hosted, macOS, ARM64, macos-image-secondary]
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: worker-source
+    env:
+      IMAGE_REF: ${{ inputs.image_ref }}
+      SOURCE_DIRECTORY: ${{ inputs.source_directory }}
+      GUEST_USERNAME: ${{ inputs.guest_username }}
+      MINICONTROL_ACCEPTANCE_PASSWORD: ${{ secrets.WORKER_ACCEPTANCE_PASSWORD || 'admin' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: MiniMillionaire/mini-control
+          ref: ${{ inputs.worker_ref }}
+          path: worker-source
+          persist-credentials: false
+      - name: Validate inputs and runner
+        run: |
+          [[ -n "$IMAGE_REF" && -z "$SOURCE_DIRECTORY" || -z "$IMAGE_REF" && -n "$SOURCE_DIRECTORY" ]]
+          [[ -S /var/run/minicontrol-ci/netd.sock ]]
+          command -v swift
+          pkg-config --exists libzstd
+      - name: Test disk expansion and delivery gates
+        working-directory: worker-source/worker
+        run: swift test --disable-automatic-resolution --filter 'VMGuestDiskExpanderTests|WorkstationManagerTests'
+      - name: Verify disposable VM with the production Worker
+        run: |
+          args=(--output "$RUNNER_TEMP/worker-image-acceptance-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+                --username "$GUEST_USERNAME")
+          if [[ -n "$SOURCE_DIRECTORY" ]]; then
+            args+=(--source "$SOURCE_DIRECTORY")
+          else
+            args+=(--image-ref "$IMAGE_REF" --cache-directory "$HOME/Library/Caches/minicontrol-image-acceptance")
+          fi
+          bash ci/worker-image-acceptance.sh "${args[@]}" 2>&1 |
+            tee "$RUNNER_TEMP/worker-image-acceptance-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.log"
+      - name: Record tested revision
+        if: always()
+        run: |
+          evidence="$RUNNER_TEMP/worker-image-acceptance-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$evidence"
+          git rev-parse HEAD > "$evidence/worker-commit.txt"
+          if [[ -f "$evidence/result.json" ]]; then cat "$evidence/result.json" >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: worker-image-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/worker-image-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+            !${{ runner.temp }}/worker-image-acceptance-${{ github.run_id }}-${{ github.run_attempt }}/home/**
+            ${{ runner.temp }}/worker-image-acceptance-${{ github.run_id }}-${{ github.run_attempt }}.log
+          retention-days: 30
