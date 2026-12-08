@@ -10,6 +10,7 @@ if [[ -s "$work/runtime/diagnostics.tar" ]]; then
   diagnostics='Crash archive and health checks retained in the acceptance artifact.'
   tar -tf "$work/runtime/diagnostics.tar" > "$work/evidence/diagnostic-files.txt"
   if grep -Eq '[.]panic$' "$work/evidence/diagnostic-files.txt"; then exit 1; fi
+  /usr/bin/python3 "$(dirname "$0")/check-control-crashes.py" "$work/runtime/diagnostics.tar"
 fi
 jq -n --slurpfile publication "$work/cloud/publication.json" \
   --slurpfile runtime "$runtime" \

@@ -106,6 +106,9 @@ The final Xcode image is not an unbooted MISO source for subsequent offline edit
 Starting with macOS 27.3, Slim acceptance runs the Shortcuts client after each
 cold boot. WidgetKit controls use its intent provider. The check also runs on
 newer targets even when their service policy falls back to a broader rule.
+The acceptance recorder rejects a real SIGTRAP from the built-in Screenshot,
+Display, or Window Manager control in the guest crash archive. Each failure
+identifies the original IPS report for inspection.
 
 The macOS 26.7 through 26.7.3 `config/tahoe-<version>.env` profiles use
 `scripts/image update` with pinned 26.6.2 parents. Versions 26.7, 26.7.1, and
