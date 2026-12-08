@@ -170,6 +170,17 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
   done
   [[ "$ready" == true ]] || exit 1
   system_policy "boot-$boot"
+  receipt="$log/system-policy-boot-$boot-receipt.json"
+  if [[ "$image_flavor" == slim && -s "$receipt" ]] && jq -e '
+    any(.featureMatches[]?; .feature == "siri" and .status == "selected") and
+    all(.services[]; .label != "com.apple.siriactionsd" or .state != "disabled")
+  ' "$receipt" >/dev/null; then
+    status=0
+    remote "/usr/bin/perl -e 'alarm 30; exec @ARGV' /usr/bin/shortcuts list >/dev/null" \
+      </dev/null > "$log/control-intents-boot-$boot.log" 2>&1 || status=$?
+    printf 'control-intents-boot-%s %s\n' "$boot" "$status" >> "$log/checks.tsv"
+    [[ "$status" == 0 ]] || exit "$status"
+  fi
   if ((boot < boot_cycles)); then
     shutdown_status=0
     remote 'sudo -n /sbin/shutdown -h now' </dev/null > "$log/shutdown-$boot.log" 2>&1 || shutdown_status=$?
