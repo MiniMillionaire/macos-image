@@ -10,16 +10,24 @@ boot=$(/usr/sbin/sysctl -n kern.boottime | awk '{gsub(",", "", $4); print $4}')
 bounded() { /usr/bin/perl -e 'alarm shift; exec @ARGV' "$@"; }
 event() { printf '%s uptime=%s %s\n' "$(date -u +%FT%TZ)" "$(( $(date +%s) - boot ))" "$*"; }
 snapshot() {
-  local destination=$1
+  local destination=$1 path
   bounded 180 xcrun simctl list runtimes -j > "$destination.runtimes.json" || return 1
   bounded 60 xcrun simctl runtime list -j > "$destination.images.json" || return 1
   jq -e --slurpfile requirements "$configuration" --slurpfile images "$destination.images.json" \
     -f "$validator" "$destination.runtimes.json" > "$destination.inventory.json" || return 1
-  while IFS= read -r path; do [[ -d "$path" ]] || return 1; done \
-    < <(jq -r '.[].bundlePath' "$destination.inventory.json")
+  while IFS= read -r path; do
+    if [[ ! -d "$path" ]]; then
+      event "missing simulator bundle $path" >&2
+      stat "$path" >&2 || true
+      return 1
+    fi
+  done < <(jq -r '.[].bundlePath' "$destination.inventory.json")
 }
 monitor_pid=
 udid=
+simulator_event() {
+  printf 'SIM_EVENT=%s UDID=%s TIME=%s\n' "$1" "$udid" "$(date -u +%FT%TZ)"
+}
 finish() {
   local status=$?
   trap - EXIT
@@ -27,8 +35,17 @@ finish() {
     touch "$root/stop"
     wait "$monitor_pid" || status=1
   fi
+  if [[ "$status" != 0 ]]; then
+    event "runtime probe failed (status $status)" >&2
+    cat "$root/monitor.log" >&2 || true
+    /sbin/mount > "$root/failure.mounts.txt" || true
+    df -k /System/Volumes/Data > "$root/failure.disk.txt" || true
+    bounded 30 xcrun simctl runtime list -j > "$root/failure.images.json" || true
+  fi
   if [[ -n "$udid" ]]; then
+    simulator_event shutdown
     bounded 60 xcrun simctl shutdown "$udid" > "$root/shutdown.log" 2>&1 || status=1
+    simulator_event delete
     bounded 30 xcrun simctl delete "$udid" > "$root/delete.log" 2>&1 || status=1
   fi
   jq -n --argjson status "$status" --argjson seconds "$(( $(date +%s) - started ))" \
@@ -164,7 +181,9 @@ exercise() {
   [[ $(ps -p "$pid" -o comm=) == */RuntimeProbe.app/RuntimeProbe ]] || exit 1
   bounded 30 xcrun simctl terminate "$udid" moe.uwucocoa.runtime-probe
   event "$phase passed"
+  simulator_event shutdown
   bounded 60 xcrun simctl shutdown "$udid"
+  simulator_event delete
   bounded 30 xcrun simctl delete "$udid"
   udid=
 }
