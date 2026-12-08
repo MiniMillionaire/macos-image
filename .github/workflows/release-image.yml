@@ -83,6 +83,8 @@ jobs:
       - uses: oras-project/setup-oras@v2
         with:
           version: 1.3.4
+      - name: Verify simulator directory checks
+        run: /bin/bash tests/runtime-directories.sh
       - name: Construct and shrink image
         run: bash ci/release-image.sh build
       - name: Run complete acceptance on an independent local clone

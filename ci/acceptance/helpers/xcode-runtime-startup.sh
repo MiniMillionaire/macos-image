@@ -9,19 +9,25 @@ started=$(date +%s)
 boot=$(/usr/sbin/sysctl -n kern.boottime | awk '{gsub(",", "", $4); print $4}')
 bounded() { /usr/bin/perl -e 'alarm shift; exec @ARGV' "$@"; }
 event() { printf '%s uptime=%s %s\n' "$(date -u +%FT%TZ)" "$(( $(date +%s) - boot ))" "$*"; }
+runtime_directories() {
+  local paths path identity format='%d:%i:%HT'
+  paths=$(jq -er '.[].bundlePath' "$1") || return 1
+  while IFS= read -r path; do
+    if ! identity=$(LC_ALL=C /usr/bin/stat -Lf "$format" "$path"); then
+      event "rechecking simulator directory $path" >&2
+      identity=$(LC_ALL=C /usr/bin/stat -Lf "$format" "$path") || return 1
+    fi
+    [[ "$identity" == *:Directory ]] || { event "not a simulator directory: $path ($identity)" >&2; return 1; }
+    printf '%s\n' "$identity"
+  done <<< "$paths"
+}
 snapshot() {
-  local destination=$1 path
+  local destination=$1
   bounded 180 xcrun simctl list runtimes -j > "$destination.runtimes.json" || return 1
   bounded 60 xcrun simctl runtime list -j > "$destination.images.json" || return 1
   jq -e --slurpfile requirements "$configuration" --slurpfile images "$destination.images.json" \
     -f "$validator" "$destination.runtimes.json" > "$destination.inventory.json" || return 1
-  while IFS= read -r path; do
-    if [[ ! -d "$path" ]]; then
-      event "missing simulator bundle $path" >&2
-      stat "$path" >&2 || true
-      return 1
-    fi
-  done < <(jq -r '.[].bundlePath' "$destination.inventory.json")
+  runtime_directories "$destination.inventory.json" > "$destination.directories"
 }
 monitor_pid=
 udid=
@@ -61,6 +67,7 @@ monitor() {
     sleep 5
     snapshot "$root/current" || return 1
     cmp "$root/initial.inventory.json" "$root/current.inventory.json" || return 1
+    cmp "$root/initial.directories" "$root/current.directories" || return 1
     sample=$((sample+1))
     printf '%s\n' "$sample" > "$root/observations.txt"
   done
@@ -195,4 +202,5 @@ done
 exercise delayed
 snapshot "$root/final"
 cmp "$root/initial.inventory.json" "$root/final.inventory.json"
+cmp "$root/initial.directories" "$root/final.directories"
 event 'runtime-startup-stability passed'
