@@ -25,6 +25,10 @@ if [[ "$variant" == xcode ]]; then
 fi
 expected_version=$(jq -er .target.version "$run/cloud/publication.json")
 expected_build=$(jq -er .target.build "$run/cloud/publication.json")
+require_control_intents=false
+if [[ "$image_flavor" == slim ]]; then
+  require_control_intents=$(jq -r '.target.version | split(".") | map(tonumber) | .[:2] >= [27,3]' "$run/cloud/publication.json")
+fi
 source_state() {
   stat -f '%N %i %z %b %m %c' "$TART_HOME/vms/source/"{disk.img,nvram.bin,config.json}
 }
@@ -170,11 +174,7 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
   done
   [[ "$ready" == true ]] || exit 1
   system_policy "boot-$boot"
-  receipt="$log/system-policy-boot-$boot-receipt.json"
-  if [[ "$image_flavor" == slim && -s "$receipt" ]] && jq -e '
-    any(.featureMatches[]?; .feature == "siri" and .status == "selected") and
-    all(.services[]; .label != "com.apple.siriactionsd" or .state != "disabled")
-  ' "$receipt" >/dev/null; then
+  if [[ "$require_control_intents" == true ]]; then
     status=0
     remote "/usr/bin/perl -e 'alarm 30; exec @ARGV' /usr/bin/shortcuts list >/dev/null" \
       </dev/null > "$log/control-intents-boot-$boot.log" 2>&1 || status=$?

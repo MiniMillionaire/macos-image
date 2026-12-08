@@ -103,6 +103,10 @@ transactions to finish, verifies one available installation per runtime, and
 shuts down before export. This stage needs a running VM slot but no VNC interaction.
 The final Xcode image is not an unbooted MISO source for subsequent offline edits.
 
+Starting with macOS 27.3, Slim acceptance runs the Shortcuts client after each
+cold boot. WidgetKit controls use its intent provider. The check also runs on
+newer targets even when their service policy falls back to a broader rule.
+
 The macOS 26.7 through 26.7.3 `config/tahoe-<version>.env` profiles use
 `scripts/image update` with pinned 26.6.2 parents. Versions 26.7, 26.7.1, and
 26.7.2 use Apple's full installer to select the exact older release; each
