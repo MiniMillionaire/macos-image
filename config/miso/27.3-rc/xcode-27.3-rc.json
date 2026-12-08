@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "version": "27.3",
+  "build": "27C47",
+  "platforms": [
+    "iOS",
+    "watchOS",
+    "tvOS",
+    "visionOS"
+  ],
+  "components": [
+    "MetalToolchain"
+  ],
+  "runtimeArchitecture": "arm64"
+}

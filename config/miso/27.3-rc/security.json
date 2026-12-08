@@ -1,0 +1,17 @@
+{
+  "captureReminder" : {
+    "expiresAt" : "2100-01-01T00:00:00Z",
+    "replaydSHA256" : "08afd711948cadadbb10937c247d5834f02b804dd27adfc95daad61583298ed7",
+    "schemaVersion" : 1
+  },
+  "csrutilSHA256" : "57060ea2039c8d41b2058098a90df2b47507b3cb7ab410faca97d57cfc8d098e",
+  "schemaVersion" : 1,
+  "target" : {
+    "build" : "26C60",
+    "version" : "27.3"
+  },
+  "tartVersion" : "0.15.0",
+  "tccdSHA256" : "35b82170a4d00715ae0489d8e4dcf27052d42fef484189e4839e55cf97314561",
+  "tccSchemaSHA256" : "774124470f844eebbf985545941fcf1e055a70a032a948557ee586195a65be38",
+  "tccSchemaVersion" : 37
+}
