@@ -1,0 +1,4 @@
+preset: slim
+system:
+  services:
+    com.apple.siriactionsd: unchanged

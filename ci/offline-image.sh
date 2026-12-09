@@ -239,9 +239,7 @@ import_parent() {
     fi
     if [[ "$parent_variant" == base ]]; then [[ -f "$parent/software-preparation.json" ]] || return 1; fi
     if [[ "$parent_variant" == xcode ]]; then
-      local profile_options=(--config "$config/xcode-$XCODE_VERSION.json")
-      if [[ "$XCODE_FLAVOR" == slim ]]; then profile_options+=(--slim); fi
-      "$miso" xcode defaults "${profile_options[@]}" > "$evidence/parent-expected-xcode.json"
+      xcode_defaults "$miso" "$config/xcode-$XCODE_VERSION.json" "$XCODE_FLAVOR" > "$evidence/parent-expected-xcode.json"
       if [[ ${XCODE_TOOLS:-} == components ]]; then
         jq -e --slurpfile expected "$evidence/parent-expected-xcode.json" \
           '.configuration == $expected[0]' "$parent/archive.json" >/dev/null

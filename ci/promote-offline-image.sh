@@ -20,13 +20,11 @@ tag=$(jq -r .tag <<< "$publication_identity")
 if [[ "$VARIANT" == xcode ]]; then
   [[ ${XCODE_VERSION:-} =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$XCODE_VERSION" != *..* ]] || exit 1
   record="$config/$record_kind-xcode-$XCODE_VERSION.json"
-  profile_options=(--config "$config/xcode-$XCODE_VERSION.json")
   if [[ ${XCODE_FLAVOR:-full} == slim ]]; then
     package_variant=slim-xcode
     record="$config/$record_kind-slim-xcode-$XCODE_VERSION.json"
-    profile_options+=(--slim)
   fi
-  configuration=$(miso xcode defaults "${profile_options[@]}")
+  configuration=$(xcode_defaults miso "$config/xcode-$XCODE_VERSION.json" "${XCODE_FLAVOR:-full}")
   if ! jq -e --argjson configuration "$configuration" --arg flavor "${XCODE_FLAVOR:-full}" \
     '.xcodeConfiguration == $configuration and (.xcodeFlavor // "full") == $flavor' "$record" >/dev/null; then
     printf 'Accepted Xcode configuration does not match the requested MISO profile.\n' >&2
