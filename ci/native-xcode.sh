@@ -3,6 +3,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 cd "$root"
 source "$root/ci/image-storage.sh"
+source "$root/ci/offline-profile.sh"
 image_storage_paths
 work="$IMAGE_BUILD_WORKSPACE"
 evidence="$RUNNER_TEMP/offline-evidence/xcode"
@@ -18,9 +19,7 @@ privileged() {
 }
 export TART_HOME="$work/tart" TART_NO_AUTO_PRUNE=1 PACKER_CONFIG="$root/config/packer.json"
 export NATIVE_XCODE_CONSTRUCTION=true
-options=(--config "$configuration/xcode-$XCODE_VERSION.json")
-if [[ "$XCODE_FLAVOR" == slim ]]; then options+=(--slim); fi
-miso xcode defaults "${options[@]}" > "$evidence/xcode-$XCODE_VERSION.json"
+xcode_defaults "$miso" "$configuration/xcode-$XCODE_VERSION.json" "$XCODE_FLAVOR" > "$evidence/xcode-$XCODE_VERSION.json"
 xcode="$evidence/xcode-$XCODE_VERSION.json"
 jq --argjson platforms "$(jq .platforms "$xcode")" \
   '.runtimes |= map(select(.platform as $platform | $platforms | index($platform)))' \

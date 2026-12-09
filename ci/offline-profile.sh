@@ -30,3 +30,21 @@ offline_receipt_matches_profile() {
           (if .publication == null then $publication else .publication end) == $publication end)
   ' "$record" >/dev/null
 }
+
+xcode_defaults() {
+  local miso=$1 config=$2 flavor=$3
+  local profile="${config%.json}-slim.yml"
+  local options=(--config "$config")
+  case "$flavor" in
+    full) ;;
+    slim)
+      if [[ -f "$profile" ]]; then
+        options+=(--profile "$profile")
+      else
+        options+=(--slim)
+      fi
+      ;;
+    *) return 1 ;;
+  esac
+  "$miso" xcode defaults "${options[@]}"
+}

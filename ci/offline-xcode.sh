@@ -6,6 +6,7 @@ set -euo pipefail
 [[ ${XCODE_VERSION:-} =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$XCODE_VERSION" != *..* ]] || exit 1
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source "$root/ci/image-storage.sh"
+source "$root/ci/offline-profile.sh"
 image_storage_paths
 work="$IMAGE_BUILD_WORKSPACE"
 evidence="$RUNNER_TEMP/offline-evidence/xcode"
@@ -20,9 +21,7 @@ username=$(jq -er .username "$config/image.json")
 mkdir -p "$evidence"
 [[ ${XCODE_FLAVOR:-full} == full || ${XCODE_FLAVOR:-full} == slim ]] || exit 1
 if [[ ${1:-} == prepare ]]; then
-  profile_options=(--config "$config/xcode-$XCODE_VERSION.json")
-  if [[ ${XCODE_FLAVOR:-full} == slim ]]; then profile_options+=(--slim); fi
-  "$miso" xcode defaults "${profile_options[@]}" > "$xcode"
+  xcode_defaults "$miso" "$config/xcode-$XCODE_VERSION.json" "${XCODE_FLAVOR:-full}" > "$xcode"
   jq --argjson platforms "$(jq .platforms "$xcode")" \
     '.runtimes |= map(select(.platform as $platform | $platforms | index($platform)))' \
     "$config/xcode-$XCODE_VERSION-inputs.json" > "$requirements"

@@ -26,8 +26,11 @@ fi
 expected_version=$(jq -er .target.version "$run/cloud/publication.json")
 expected_build=$(jq -er .target.build "$run/cloud/publication.json")
 require_control_intents=false
-if [[ "$image_flavor" == slim ]]; then
-  require_control_intents=$(jq -r '.target.version | split(".") | map(tonumber) | .[:2] >= [27,3]' "$run/cloud/publication.json")
+if [[ "$variant" == xcode && "$image_flavor" == slim ]]; then
+  require_control_intents=$(jq -r --arg version "$expected_version" '
+    ($version | split(".") | map(tonumber) | .[:2] >= [27,3]) or
+    .configuration.profile.system.services["com.apple.siriactionsd"] == "unchanged"
+  ' "$log/xcode-config.json")
 fi
 source_state() {
   stat -f '%N %i %z %b %m %c' "$TART_HOME/vms/source/"{disk.img,nvram.bin,config.json}

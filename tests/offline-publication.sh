@@ -86,6 +86,13 @@ set -euo pipefail
 printf '{"version":"27.2","build":"27B48"}\n'
 MOCK
 chmod +x "$fixture/bin/miso"
+config="$fixture/config/miso/test/xcode-27.2rc.json"
+args() { printf '%s\n' "$@"; }
+[[ $(xcode_defaults args "$config" slim) == "$(args xcode defaults --config "$config" --slim)" ]]
+touch "${config%.json}-slim.yml"
+[[ $(xcode_defaults args "$config" slim) == "$(args xcode defaults --config "$config" --profile "${config%.json}-slim.yml")" ]]
+[[ $(xcode_defaults args "$config" full) == "$(args xcode defaults --config "$config")" ]]
+if xcode_defaults args "$config" unknown; then exit 1; fi
 jq '.variant="xcode" | .reference |= sub("test-vanilla";"test-slim-xcode") |
   .xcodeConfiguration={version:"27.2",build:"27B48"} | .xcodeFlavor="slim"' \
   "$fixture/valid-receipt" > "$fixture/config/miso/test/acceptance-slim-xcode-27.2rc.json"
