@@ -26,10 +26,7 @@ if [[ ${1:-} == prepare ]]; then
     '.runtimes |= map(select(.platform as $platform | $platforms | index($platform)))' \
     "$config/xcode-$XCODE_VERSION-inputs.json" > "$requirements"
 fi
-jq -e --argjson platforms "$(jq .platforms "$xcode")" '.schemaVersion == 1 and
-  (.diskBytes | type == "number" and . >= 64000000000 and . <= 2000000000000 and . % 1000000000 == 0) and
-  (.runtimes | map(.platform) | sort) == ($platforms | sort) and
-  (.formulae | type == "array" and length > 0)' "$requirements" >/dev/null
+validate_xcode_requirements "$xcode" "$requirements"
 
 privileged() {
   if [[ -n ${MISO_ROOT_COMMAND:-} ]]; then "$MISO_ROOT_COMMAND" "$@"; else sudo -n "$@"; fi
@@ -130,7 +127,7 @@ build() {
     privileged rm -r "$inputs/metal"
   fi
   while IFS=$'\t' read -r platform version runtime_build; do
-    runtime_name="runtime-$platform"
+    runtime_name="runtime-$platform-$runtime_build"
     privileged "$miso" xcode prepare-runtime --platform "$platform" --runtime-version "$version" \
       --runtime-build "$runtime_build" --config "$xcode" --output "$inputs/$runtime_name" \
       | tee "$evidence/prepare-$runtime_name.json" >/dev/null

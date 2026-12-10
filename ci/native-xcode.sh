@@ -9,7 +9,7 @@ work="$IMAGE_BUILD_WORKSPACE"
 evidence="$RUNNER_TEMP/offline-evidence/xcode"
 configuration="$root/config/miso/$IMAGE_PROFILE"
 miso=$(command -v miso)
-reference=$(jq -er '.nativeBase | select(test("^ghcr[.]io/minimillionaire/[a-z0-9-]+-base@sha256:[0-9a-f]{64}$"))' "$configuration/profile.json")
+reference=$(native_base_reference "$configuration/profile.json")
 image_storage_require_directory "$work"
 image_storage_require_directory "$IMAGE_CACHE_ROOT/native-parents"
 mkdir -p "$work/bin" "$work/images" "$work/tart/vms" "$evidence"
@@ -25,6 +25,7 @@ jq --argjson platforms "$(jq .platforms "$xcode")" \
   '.runtimes |= map(select(.platform as $platform | $platforms | index($platform)))' \
   "$configuration/xcode-$XCODE_VERSION-inputs.json" > "$evidence/xcode-$XCODE_VERSION-inputs.json"
 requirements="$evidence/xcode-$XCODE_VERSION-inputs.json"
+validate_xcode_requirements "$xcode" "$requirements"
 filename=$(jq -er '.archive.path | select(test("^Xcode_[a-zA-Z0-9._-]+[.]xip$"))' "$requirements")
 digest=$(jq -er '.archive.sha256 | select(test("^[0-9a-f]{64}$"))' "$requirements")
 bytes=$(jq -er '.archive.bytes | select(type == "number" and . > 0 and . == floor)' "$requirements")
