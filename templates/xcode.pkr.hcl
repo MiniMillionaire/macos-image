@@ -69,8 +69,7 @@ source "tart-cli" "xcode" {
   headless           = true
   recovery_partition = "keep"
   run_extra_args = var.runtime_cache_workspace == "" ? [] : [
-    "--dir=RuntimeInputs:${var.runtime_cache_workspace}/inputs:ro",
-    "--dir=RuntimeExports:${var.runtime_cache_workspace}/exports",
+    "--dir=RuntimeInputs:${var.runtime_cache_workspace}:ro",
   ]
   ssh_username = var.guest_username
   ssh_password = var.guest_password
