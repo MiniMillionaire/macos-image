@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "diskBytes": 220000000000,
+  "formulae": [
+    "carthage",
+    "gnupg",
+    "graphicsmagick",
+    "ideviceinstaller",
+    "imagemagick",
+    "ios-deploy",
+    "libimobiledevice",
+    "licenseplist",
+    "mint",
+    "openjdk@17",
+    "swiftformat",
+    "swiftgen",
+    "swiftlint",
+    "xcbeautify",
+    "xcodes"
+  ],
+  "runtimes": [
+    {
+      "platform": "iOS",
+      "version": "27.2",
+      "build": "24B8117"
+    },
+    {
+      "platform": "iOS",
+      "version": "27.2",
+      "build": "24B91016s",
+      "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo"
+    },
+    {
+      "platform": "watchOS",
+      "version": "27.2",
+      "build": "24S118"
+    },
+    {
+      "platform": "tvOS",
+      "version": "27.2",
+      "build": "24K150"
+    },
+    {
+      "platform": "visionOS",
+      "version": "27.2",
+      "build": "24N120"
+    }
+  ],
+  "archive": {
+    "path": "Xcode_27.2.xip",
+    "bytes": 2045843072,
+    "sha256": "c28b05526225394fa4017d7f9919c1c898822713edca68872cb4701599f01978"
+  }
+}

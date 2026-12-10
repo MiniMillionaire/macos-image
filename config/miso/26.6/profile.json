@@ -13,5 +13,6 @@
   "policySource": {
     "version": "26.6.2",
     "build": "25G83"
-  }
+  },
+  "nativeBase": "ghcr.io/minimillionaire/macos-tahoe-base:26.6"
 }
