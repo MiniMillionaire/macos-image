@@ -162,7 +162,17 @@ download() {
 
 restore() {
   image_storage_validate_ipsw
-  local ipsw=${LOCAL_IPSW_PATH:-$(jq -r .ipsw "$profile")}
+  local ipsw=${LOCAL_IPSW_PATH:-$(jq -r .ipsw "$profile")} digest bytes cached
+  if [[ -z ${LOCAL_IPSW_PATH:-} && ${BUILD_RUNNER_SELECTION:-} == local && ${BUILD_RUNNER_ENVIRONMENT:-} == self-hosted ]]; then
+    digest=$(jq -r '.ipswSHA256 // empty' "$profile")
+    cached="$IMAGE_CACHE_ROOT/ipsw/$digest.ipsw"
+    if [[ "$digest" =~ ^[0-9a-f]{64}$ && ( -e "$cached" || -L "$cached" ) ]]; then
+      LOCAL_IPSW_PATH="$cached" image_storage_validate_ipsw
+      bytes=$(jq -er .ipswBytes "$profile")
+      [[ $(stat -f %z "$cached") == "$bytes" && $(shasum -a 256 "$cached" | cut -d ' ' -f 1) == "$digest" ]] || return 1
+      ipsw="$cached"
+    fi
+  fi
   local disk_bytes
   disk_bytes=$(jq -r .diskBytes "$profile")
   if [[ "$TARGET_VARIANT" == xcode ]]; then

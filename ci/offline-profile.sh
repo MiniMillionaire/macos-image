@@ -48,3 +48,35 @@ xcode_defaults() {
   esac
   "$miso" xcode defaults "${options[@]}"
 }
+
+native_base_reference() {
+  local profile=$1 base repository tag digest reference
+  base=$(jq -er .nativeBase "$profile") || return 1
+  repository=$(jq -er '.repository | select(test("^ghcr[.]io/minimillionaire/[a-z0-9-]+$"))' "$profile") || return 1
+  repository="$repository-base"
+  if [[ "$base" == "$repository@"* && "${base##*@}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    printf '%s\n' "$base"
+    return
+  fi
+  tag=$(offline_publication "$profile" | jq -er .tag) || return 1
+  [[ "$base" == "$repository:$tag" ]] || return 1
+  digest=$(oras resolve "$base") || return 1
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
+  reference="$repository@$digest"
+  oras manifest fetch-config "$reference" | jq -e --slurpfile profile "$profile" '
+    .config.Labels as $labels | $profile[0].target as $target |
+    $labels["dev.macos-image.variant"] == "base" and
+    $labels["dev.macos-image.version"] == $target.version and
+    $labels["dev.macos-image.build"] == $target.build' >/dev/null || return 1
+  printf '%s\n' "$reference"
+}
+
+validate_xcode_requirements() {
+  local xcode=$1 requirements=$2
+  jq -e --argjson platforms "$(jq .platforms "$xcode")" '.schemaVersion == 1 and
+    (.diskBytes | type == "number" and . >= 64000000000 and . <= 2000000000000 and . % 1000000000 == 0) and
+    (.runtimes | map(.platform) | unique) == ($platforms | sort) and
+    (.runtimes | all(.[]; (.build | type == "string" and test("^[0-9]{2}[A-Z][0-9]{1,6}[a-z]?$")))) and
+    (.runtimes | length == (unique_by([.platform, .build]) | length)) and
+    (.formulae | type == "array" and length > 0)' "$requirements" >/dev/null
+}

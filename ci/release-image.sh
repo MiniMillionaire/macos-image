@@ -95,12 +95,11 @@ build() {
     if [[ -d "$RUNNER_TEMP/offline-evidence" ]]; then mv "$RUNNER_TEMP/offline-evidence" "$interrupted/runner"; fi
     if [[ -d "$state/evidence/construction" ]]; then mv "$state/evidence/construction" "$interrupted/retained"; fi
   fi
-  if [[ "$method" == update ]]; then
-    if [[ "$TARGET_VARIANT" == xcode ]]; then
-      stage native-xcode /bin/bash "$root/ci/native-xcode.sh"
-    else
-      stage update /bin/bash "$root/ci/native-update.sh"
-    fi
+  if [[ "$TARGET_VARIANT" == xcode && -z "$PARENT_RUN" ]] && jq -e .nativeBase "$profile" >/dev/null; then
+    stage native-xcode /bin/bash "$root/ci/native-xcode.sh"
+  elif [[ "$method" == update ]]; then
+    [[ "$TARGET_VARIANT" != xcode ]] || return 1
+    stage update /bin/bash "$root/ci/native-update.sh"
   else
     export BUILD_RUNNER_SELECTION=local BUILD_RUNNER_ENVIRONMENT=self-hosted
     if [[ "$TARGET_VARIANT" == xcode ]]; then BUILD_RUNNER_SELECTION=default; fi
