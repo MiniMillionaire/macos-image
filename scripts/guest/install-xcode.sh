@@ -39,11 +39,38 @@ download_runtime() {
     sleep "$((attempt * 30))"
   done
 }
+install_runtime() {
+  local platform=$1 build=$2 shared="/Volumes/My Shared Files" staging
+  if [[ ${XCODE_RUNTIME_CACHE:-false} != true || ! -d "$shared/RuntimeInputs" || ! -w "$shared/RuntimeExports" ]]; then
+    download_runtime -downloadPlatform "$platform" -buildVersion "$build"
+    return
+  fi
+  local file="$platform-$build.dmg"
+  if [[ -f "$shared/RuntimeInputs/$file" ]]; then
+    xcodebuild -importPlatform "$shared/RuntimeInputs/$file"
+    return
+  fi
+  staging=$(mktemp -d /private/tmp/xcode-runtime.XXXXXXXX)
+  if ! xcodebuild -downloadPlatform "$platform" -buildVersion "$build" -architectureVariant arm64 -exportPath "$staging"; then
+    rm -r "$staging"
+    download_runtime -downloadPlatform "$platform" -buildVersion "$build"
+    return
+  fi
+  local media=("$staging"/*.dmg)
+  if [[ ${#media[@]} != 1 || ! -f "${media[0]}" || -L "${media[0]}" ]]; then
+    rm -r "$staging"
+    download_runtime -downloadPlatform "$platform" -buildVersion "$build"
+    return
+  fi
+  xcodebuild -importPlatform "${media[0]}"
+  mv "${media[0]}" "$shared/RuntimeExports/$file"
+  rm -r "$staging"
+}
 if [[ -f /tmp/native-xcode-inputs.json ]]; then jq . /tmp/native-xcode-inputs.json >/dev/null; fi
 if [[ -f /tmp/native-xcode-inputs.json ]] && jq -e '. != null' /tmp/native-xcode-inputs.json >/dev/null; then
   jq -er '.runtimes[] | [.platform,.build] | @tsv' /tmp/native-xcode-inputs.json > /tmp/native-runtime-builds.tsv
   while IFS=$'\t' read -r platform build; do
-    download_runtime -downloadPlatform "$platform" -buildVersion "$build"
+    install_runtime "$platform" "$build"
   done < /tmp/native-runtime-builds.tsv
   rm /tmp/native-runtime-builds.tsv
 elif [[ -n "$XCODE_PLATFORMS" ]]; then

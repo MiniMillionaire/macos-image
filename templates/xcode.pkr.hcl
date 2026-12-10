@@ -59,13 +59,22 @@ variable "guest_password" {
   sensitive = true
 }
 
+variable "runtime_cache_workspace" {
+  type    = string
+  default = ""
+}
+
 source "tart-cli" "xcode" {
   vm_name            = var.vm_name
   headless           = true
   recovery_partition = "keep"
-  ssh_username       = var.guest_username
-  ssh_password       = var.guest_password
-  ssh_timeout        = "10m"
+  run_extra_args = var.runtime_cache_workspace == "" ? [] : [
+    "--dir=RuntimeInputs:${var.runtime_cache_workspace}/inputs:ro",
+    "--dir=RuntimeExports:${var.runtime_cache_workspace}/exports",
+  ]
+  ssh_username = var.guest_username
+  ssh_password = var.guest_password
+  ssh_timeout  = "10m"
 }
 
 build {
@@ -95,6 +104,7 @@ build {
   provisioner "shell" {
     environment_vars = [
       "GUEST_USERNAME=${var.guest_username}",
+      "XCODE_RUNTIME_CACHE=${var.runtime_cache_workspace != ""}",
       "XCODE_COMPONENTS=${join(",", var.xcode_components)}",
       "XCODE_EXCLUDED_PLATFORMS=${join(",", var.xcode_excluded_platforms)}",
       "XCODE_PLATFORM_ARCHITECTURE=${var.xcode_platform_architecture}",

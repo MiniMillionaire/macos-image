@@ -64,7 +64,10 @@ trap finish EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 version=$(jq -er .version "$xcode")
-args=(-var vm_name=candidate -var disk_size_gb=220 -var "xcode_version=$version" -var "xcode_archive=$archive"
+runtime_cache="$IMAGE_CACHE_ROOT/simulator-exports"
+runtime_workspace="$work/runtime-transfer"
+/bin/bash "$root/ci/native-runtime-cache.sh" prepare "$requirements" "$runtime_cache" "$runtime_workspace"
+args=(-var "runtime_cache_workspace=$runtime_workspace" -var vm_name=candidate -var disk_size_gb=220 -var "xcode_version=$version" -var "xcode_archive=$archive"
   -var guest_username=admin -var guest_password=admin -var "runtime_requirements=$(cat "$requirements")"
   -var "xcode_components=$(jq -c .components "$xcode")" -var "xcode_platforms=$(jq -c .platforms "$xcode")"
   -var "xcode_excluded_platforms=$(jq -c '["iOS","watchOS","tvOS","visionOS"] - .platforms' "$xcode")" -var xcode_platform_architecture=arm64)
@@ -79,6 +82,7 @@ if [[ "$XCODE_FLAVOR" == slim ]]; then
 fi
 /bin/bash "$root/ci/xcode-components.sh" "$TART_HOME/vms/candidate" "$xcode" "$requirements" "$work/native-components"
 cp -R "$work/native-components/evidence" "$evidence/native-components"
+/bin/bash "$root/ci/native-runtime-cache.sh" store "$requirements" "$runtime_cache" "$runtime_workspace"
 cp -R "$work/native-components/evidence/macos-image-components/cloud/." "$evidence/"
 mv "$evidence/runtime-requirements.json" "$requirements"
 output="$work/native-components/vm"
