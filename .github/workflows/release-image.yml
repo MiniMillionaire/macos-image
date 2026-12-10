@@ -86,6 +86,7 @@ jobs:
       - name: Verify acceptance checks
         run: |
           /bin/bash tests/runtime-directories.sh
+          /bin/bash tests/native-runtime-cache.sh
           /usr/bin/python3 tests/control-crashes.py
       - name: Construct and shrink image
         run: bash ci/release-image.sh build

@@ -39,11 +39,31 @@ download_runtime() {
     sleep "$((attempt * 30))"
   done
 }
+runtime_export() (
+  shopt -s nullglob
+  local media=("$1"/*.exportedBundle "$1"/*.exportBundle "$1"/*.dmg)
+  [[ ${#media[@]} == 1 && ! -L "${media[0]}" ]] || return 1
+  case "${media[0]}" in
+    *.dmg) [[ -f "${media[0]}" ]] || return 1 ;;
+    *) [[ -d "${media[0]}" ]] || return 1 ;;
+  esac
+  printf '%s\n' "${media[0]}"
+)
+install_runtime() {
+  local platform=$1 build=$2 package
+  local directory="/Volumes/My Shared Files/RuntimeInputs/$platform-$build"
+  if [[ ${XCODE_RUNTIME_CACHE:-false} == true && -d "$directory" ]]; then
+    package=$(runtime_export "$directory") || return 1
+    xcodebuild -importPlatform "$package"
+  else
+    download_runtime -downloadPlatform "$platform" -buildVersion "$build"
+  fi
+}
 if [[ -f /tmp/native-xcode-inputs.json ]]; then jq . /tmp/native-xcode-inputs.json >/dev/null; fi
 if [[ -f /tmp/native-xcode-inputs.json ]] && jq -e '. != null' /tmp/native-xcode-inputs.json >/dev/null; then
   jq -er '.runtimes[] | [.platform,.build] | @tsv' /tmp/native-xcode-inputs.json > /tmp/native-runtime-builds.tsv
   while IFS=$'\t' read -r platform build; do
-    download_runtime -downloadPlatform "$platform" -buildVersion "$build"
+    install_runtime "$platform" "$build"
   done < /tmp/native-runtime-builds.tsv
   rm /tmp/native-runtime-builds.tsv
 elif [[ -n "$XCODE_PLATFORMS" ]]; then
