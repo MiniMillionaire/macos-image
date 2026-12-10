@@ -39,15 +39,26 @@ download_runtime() {
     sleep "$((attempt * 30))"
   done
 }
+runtime_export() (
+  shopt -s nullglob
+  local media=("$1"/*.exportedBundle "$1"/*.exportBundle "$1"/*.dmg)
+  [[ ${#media[@]} == 1 && ! -L "${media[0]}" ]] || return 1
+  case "${media[0]}" in
+    *.dmg) [[ -f "${media[0]}" ]] || return 1 ;;
+    *) [[ -d "${media[0]}" ]] || return 1 ;;
+  esac
+  printf '%s\n' "${media[0]}"
+)
 install_runtime() {
   local platform=$1 build=$2 shared="/Volumes/My Shared Files" staging
   if [[ ${XCODE_RUNTIME_CACHE:-false} != true || ! -d "$shared/RuntimeInputs" || ! -w "$shared/RuntimeExports" ]]; then
     download_runtime -downloadPlatform "$platform" -buildVersion "$build"
     return
   fi
-  local file="$platform-$build.dmg"
-  if [[ -f "$shared/RuntimeInputs/$file" ]]; then
-    xcodebuild -importPlatform "$shared/RuntimeInputs/$file"
+  local key="$platform-$build" package
+  if [[ -d "$shared/RuntimeInputs/$key" ]]; then
+    package=$(runtime_export "$shared/RuntimeInputs/$key") || return 1
+    xcodebuild -importPlatform "$package"
     return
   fi
   staging=$(mktemp -d /private/tmp/xcode-runtime.XXXXXXXX)
@@ -56,14 +67,14 @@ install_runtime() {
     download_runtime -downloadPlatform "$platform" -buildVersion "$build"
     return
   fi
-  local media=("$staging"/*.dmg)
-  if [[ ${#media[@]} != 1 || ! -f "${media[0]}" || -L "${media[0]}" ]]; then
+  if ! package=$(runtime_export "$staging"); then
     rm -r "$staging"
     download_runtime -downloadPlatform "$platform" -buildVersion "$build"
     return
   fi
-  xcodebuild -importPlatform "${media[0]}"
-  mv "${media[0]}" "$shared/RuntimeExports/$file"
+  xcodebuild -importPlatform "$package"
+  mkdir "$shared/RuntimeExports/$key"
+  mv "$package" "$shared/RuntimeExports/$key/"
   rm -r "$staging"
 }
 if [[ -f /tmp/native-xcode-inputs.json ]]; then jq . /tmp/native-xcode-inputs.json >/dev/null; fi
