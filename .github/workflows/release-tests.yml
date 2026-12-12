@@ -9,6 +9,7 @@ on:
       - .github/workflows/offline-image.yml
       - .github/workflows/offline-release-continuation.yml
       - .github/workflows/release-image.yml
+      - ci/acceptance/helpers/guest.sh
       - ci/acceptance/prepare.sh
       - ci/acceptance/record*.sh
       - ci/acceptance/two-boot.jq
@@ -18,6 +19,7 @@ on:
       - ci/image-storage.sh
       - ci/offline-profile.sh
       - ci/release-image.sh
+      - tests/acceptance-guards.sh
       - tests/accepted-candidate-promotion.sh
       - tests/local-acceptance-record.sh
       - tests/offline-publication.sh
@@ -37,6 +39,7 @@ jobs:
         with:
           persist-credentials: false
       - run: /bin/bash tests/release-image.sh
+      - run: /bin/bash tests/acceptance-guards.sh
       - run: /bin/bash tests/accepted-candidate-promotion.sh
       - run: /bin/bash tests/local-acceptance-record.sh
       - run: /bin/bash tests/offline-publication.sh

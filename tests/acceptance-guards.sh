@@ -23,10 +23,39 @@ export PATH="$fixture/bin:$PATH" EXPECTED_VERSION=27.2.1 EXPECTED_BUILD=26B131 R
 export REPORTED_VERSION=27.2 REPORTED_BUILD=26B131
 if /bin/bash "$root/ci/acceptance/helpers/guest.sh" > "$fixture/log" 2>&1; then exit 1; fi
 [[ ! -e "$REACHED_ID" ]] || exit 1
+grep -Fx 'sw_vers -productVersion returned <27.2>, expected <27.2.1>' "$fixture/log" >/dev/null
 export REPORTED_VERSION=27.2.1 REPORTED_BUILD=26B118
 if /bin/bash "$root/ci/acceptance/helpers/guest.sh" > "$fixture/log" 2>&1; then exit 1; fi
 [[ ! -e "$REACHED_ID" ]] || exit 1
+grep -Fx 'sw_vers -buildVersion returned <26B118>, expected <26B131>' "$fixture/log" >/dev/null
 export REPORTED_BUILD=26B131
 if /bin/bash "$root/ci/acceptance/helpers/guest.sh" > "$fixture/log" 2>&1; then exit 1; fi
 [[ -f "$REACHED_ID" ]] || exit 1
-printf 'PASS: wrong macOS versions and builds fail before guest acceptance continues on the system Bash.\n'
+grep -Fx 'Could not read id -un' "$fixture/log" >/dev/null
+cat > "$fixture/bin/id" <<'SCRIPT'
+#!/bin/bash
+[[ $1 == -un ]] && echo admin
+SCRIPT
+cat > "$fixture/bin/sudo" <<'SCRIPT'
+#!/bin/bash
+[[ "$*" == '-n id -u' ]] && echo 0
+SCRIPT
+cat > "$fixture/bin/scutil" <<'SCRIPT'
+#!/bin/bash
+read -r command
+[[ $command == 'show State:/Users/ConsoleUser' ]] && printf '<dictionary> {\n  Name : %s\n}\n' "$CONSOLE_USER"
+SCRIPT
+cat > "$fixture/bin/dseditgroup" <<'SCRIPT'
+#!/bin/bash
+touch "$REACHED_GROUP"
+exit 1
+SCRIPT
+chmod +x "$fixture/bin/"*
+export REACHED_GROUP="$fixture/reached-group" CONSOLE_USER=loginwindow
+if /bin/bash "$root/ci/acceptance/helpers/guest.sh" > "$fixture/log" 2>&1; then exit 1; fi
+[[ ! -e "$REACHED_GROUP" ]] || exit 1
+grep -Fx 'console_user returned <loginwindow>, expected <admin>' "$fixture/log" >/dev/null
+export CONSOLE_USER=admin
+if /bin/bash "$root/ci/acceptance/helpers/guest.sh" > "$fixture/log" 2>&1; then exit 1; fi
+[[ -f "$REACHED_GROUP" ]] || exit 1
+printf 'PASS: guest acceptance checks the exact macOS build, SSH user and logged-in console session.\n'

@@ -1,11 +1,29 @@
 #!/bin/bash
 set -euo pipefail
+
+expect_output() {
+    local expected=$1 output
+    shift
+    if ! output=$("$@"); then
+        printf 'Could not read %s\n' "$*" >&2
+        return 1
+    fi
+    if [[ "$output" != "$expected" ]]; then
+        printf '%s returned <%s>, expected <%s>\n' "$*" "$output" "$expected" >&2
+        return 1
+    fi
+}
+
+console_user() {
+    printf 'show State:/Users/ConsoleUser\n' | scutil | awk '$1 == "Name" { print $3; exit }'
+}
+
 sw_vers
-[[ $(sw_vers -productVersion) == "$EXPECTED_VERSION" ]] || exit 1
-[[ $(sw_vers -buildVersion) == "$EXPECTED_BUILD" ]] || exit 1
-[[ $(id -un) == admin ]] || exit 1
-[[ $(sudo -n id -u) == 0 ]] || exit 1
-[[ $(stat -f %Su /dev/console) == admin ]] || exit 1
+expect_output "$EXPECTED_VERSION" sw_vers -productVersion
+expect_output "$EXPECTED_BUILD" sw_vers -buildVersion
+expect_output admin id -un
+expect_output 0 sudo -n id -u
+expect_output admin console_user
 dseditgroup -o checkmember -m admin admin
 sudo -n launchctl print system/com.openssh.sshd
 sudo -n launchctl print system/com.apple.screensharing
