@@ -1,0 +1,26 @@
+name: Test unattended release stages
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release-tests.yml
+      - .github/workflows/release-image.yml
+      - ci/check-release-host.sh
+      - ci/image-storage.sh
+      - ci/offline-profile.sh
+      - ci/release-image.sh
+      - tests/release-image.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: /bin/bash tests/release-image.sh

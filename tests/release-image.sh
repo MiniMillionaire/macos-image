@@ -9,7 +9,7 @@ export FIXTURE="$fixture" HOME="$fixture/home" RUNNER_TEMP="$fixture/temp" PATH=
 export IMAGE_PROFILE=test TARGET_VARIANT=base XCODE_FLAVOR=full XCODE_VERSION=''
 export GITHUB_RUN_ID=123 GITHUB_RUN_ATTEMPT=1 GITHUB_SHA=revision-one MISO_VERSION=0.5.20
 export GITHUB_STEP_SUMMARY="$fixture/summary" MISO_ROOT_COMMAND="$fixture/bin/privileged" RELEASE_PUBLISH=true
-unset IMAGE_STORAGE_DIRECTORY PARENT_RUN
+unset IMAGE_STORAGE_DIRECTORY PARENT_RUN GITHUB_ENV
 printf '%s\n' '{"target":{"version":"27.2.1","build":"26B131"},"ipsw":"fixture","repository":"ghcr.io/minimillionaire/test"}' > "$fixture/config/miso/test/profile.json"
 cat > "$fixture/ci/offline-image.sh" <<'SCRIPT'
 #!/bin/bash
