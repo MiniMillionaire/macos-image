@@ -1,0 +1,49 @@
+name: MISO Homebrew bootstrap regression
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    if: >-
+      github.repository == 'MiniMillionaire/macos-image' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+      github.triggering_actor == (vars.TRUSTED_ACTOR || 'cocoa-xu')
+    runs-on: [self-hosted, macOS, ARM64, macos-image-secondary]
+    concurrency:
+      group: m5-image-acceptance
+      cancel-in-progress: false
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: cocoa-xu/miso
+          ref: ba2e23eac12b4f9c2244b5ec3f733147f9a5261e
+          path: miso
+          persist-credentials: false
+      - name: Run Homebrew bootstrap twice on macOS 26.6 (25G72)
+        id: bootstrap
+        working-directory: miso
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
+          make build
+          miso="$(swift build -c release --disable-automatic-resolution --show-bin-path)/miso"
+          output=$(mktemp -d "$RUNNER_TEMP/miso-bootstrap.XXXXXXXX")
+          bash Scripts/ci-bootstrap-fixture.sh "$miso" "$HOME/.local/share/macos-image/ci-fixtures/25G72" "$output"
+          journal="$output/bootstrap/guest-journal.json"
+          jq -e '.operation == "guest-base-bootstrap" and .status == "complete" and
+                 .result.target == {version: "26.6", build: "25G72"} and .result.baseComplete == false' "$journal" >/dev/null
+          mkdir "$output/evidence"
+          cp "$journal" "$output"/fixture.*/{first.txt,retry.txt,source.before,source.after} "$output/evidence/"
+          echo "evidence=$output/evidence" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: miso-homebrew-bootstrap-25G72
+          path: ${{ steps.bootstrap.outputs.evidence }}
+          if-no-files-found: error
+          retention-days: 7
