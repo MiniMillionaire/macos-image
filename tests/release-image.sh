@@ -4,7 +4,7 @@ root=$(cd "$(dirname "$0")/.." && pwd -P)
 fixture=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$fixture"' EXIT
 mkdir -p "$fixture/ci/acceptance" "$fixture/config/miso/test" "$fixture/bin" "$fixture/home" "$fixture/temp"
-cp "$root/ci/"{release-image.sh,image-storage.sh,offline-profile.sh} "$fixture/ci/"
+cp "$root/ci/"{release-image.sh,image-storage.sh,offline-profile.sh,check-release-host.sh} "$fixture/ci/"
 export FIXTURE="$fixture" HOME="$fixture/home" RUNNER_TEMP="$fixture/temp" PATH="$fixture/bin:$PATH"
 export IMAGE_PROFILE=test TARGET_VARIANT=base XCODE_FLAVOR=full XCODE_VERSION=''
 export GITHUB_RUN_ID=123 GITHUB_RUN_ATTEMPT=1 GITHUB_SHA=revision-one MISO_VERSION=0.5.20
@@ -98,6 +98,14 @@ chmod +x "$fixture/bin/"*
 release() { /bin/bash "$fixture/ci/release-image.sh" "$@"; }
 reject() { if release "$@" > "$fixture/rejected.log" 2>&1; then cat "$fixture/rejected.log" >&2; printf 'Unexpected success: %s\n' "$*" >&2; exit 1; fi; }
 state="$HOME/.local/share/macos-image/releases/$GITHUB_RUN_ID"
+mkdir -p "$state/build"
+touch "$state/build/retained-input"
+export FAIL_MOUNT_INSPECTION=true
+reject build
+grep -Fq 'could not inspect disk images noninteractively' "$fixture/rejected.log"
+[[ -f "$state/build/retained-input" && ! -e "$fixture/operations" ]]
+jq -se 'length == 1 and .[0].stage == "host-access" and .[0].exitCode != 0' "$state/evidence/stages.jsonl" >/dev/null
+unset FAIL_MOUNT_INSPECTION
 export FAIL_STAGE=restore
 reject build
 [[ ! -e "$state/construction-state.txt" ]] || exit 1

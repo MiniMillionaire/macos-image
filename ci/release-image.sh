@@ -48,9 +48,9 @@ if [[ -n ${GITHUB_ENV:-} ]]; then
 fi
 
 snapshot() { stat -f '%i %z %b %.9Fm %.9Fc' "$1/"{disk.img,nvram.bin,config.json}; }
-privileged() {
-  if [[ -n ${MISO_ROOT_COMMAND:-} ]]; then "$MISO_ROOT_COMMAND" "$@"; else sudo -n "$@"; fi
-}
+privilege_command=(sudo -n)
+if [[ -n ${MISO_ROOT_COMMAND:-} ]]; then privilege_command=("$MISO_ROOT_COMMAND"); fi
+privileged() { "${privilege_command[@]}" "$@"; }
 
 require_closed() {
   local directory=$1 disk status opened
@@ -85,6 +85,7 @@ build() {
     printf 'Reusing completed construction from this workflow run.\n'
     return
   fi
+  stage host-access /bin/bash "$root/ci/check-release-host.sh" "${privilege_command[@]}"
   if [[ -d "$work" ]]; then
     require_closed "$work"
     privileged rm -r "$work"

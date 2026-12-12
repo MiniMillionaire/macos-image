@@ -10,6 +10,16 @@ silicon runner and its authorized `MISO_ROOT_COMMAND`. Packer with the pinned
 Tart plugin, Go, Tart, Xcode command-line tools and Homebrew OpenSSL must be
 available on that runner. `XCODE_BASE_URL` remains a repository secret.
 
+Each new construction first checks the runner's disk-inspection command with
+standard input closed and a 30-second deadline. A failed `host-access` stage
+preserves the build workspace and reports the missing runner prerequisite.
+Select **Re-run failed jobs** after restoring the runner's build privileges.
+
+When a guest provisioning step fails, keep its stage log and correct the recipe.
+Validate the change on a disposable clone, then run construction and the two
+independent acceptance boots in CI. A successful diagnostic boot covers only the
+step it tested.
+
 For an IPSW-based derivative, `parent_run_id` can reuse an existing offline build
 whose matching evidence artifact remains available. Base uses a Vanilla parent;
 Xcode uses a Base parent. Parent identity and provenance use the existing import
