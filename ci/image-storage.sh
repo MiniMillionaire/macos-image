@@ -29,6 +29,11 @@ image_storage_paths() {
     IMAGE_CACHE_ROOT="$directory/macos-image/cache"
   fi
 
+  if [[ -n ${IMAGE_ACCEPTANCE_ID:-} ]]; then
+    [[ "$IMAGE_ACCEPTANCE_ID" =~ ^[[:xdigit:]-]{36}$ ]] || return 1
+    IMAGE_ACCEPTANCE_WORKSPACE+="-$IMAGE_ACCEPTANCE_ID"
+  fi
+
   if [[ ${IMAGE_RELEASE:-false} == true ]]; then
     [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]] || return 1
     IMAGE_RELEASE_WORKSPACE="$HOME/.local/share/macos-image/releases/$GITHUB_RUN_ID"

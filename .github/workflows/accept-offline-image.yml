@@ -2,6 +2,36 @@ name: Verify offline macOS images
 run-name: Verify macOS ${{ inputs.macos_version }} ${{ inputs.image_type }} ${{ inputs.xcode_flavor }}
 
 on:
+  workflow_call:
+    inputs:
+      build_run_id:
+        type: string
+        required: true
+      build_run_attempt:
+        type: string
+      expected_reference:
+        type: string
+      macos_version:
+        type: string
+        required: true
+      image_type:
+        type: string
+        required: true
+      publish_after_acceptance:
+        type: boolean
+        default: false
+      keep_source_image:
+        type: boolean
+        default: false
+      storage_directory:
+        type: string
+        default: ''
+      xcode_version:
+        type: string
+        default: ''
+      xcode_flavor:
+        type: string
+        default: full
   workflow_dispatch:
     inputs:
       build_run_id:
@@ -18,6 +48,10 @@ on:
         type: choice
         options: [vanilla, base, xcode]
         required: true
+      publish_after_acceptance:
+        description: Publish the accepted candidate under its version tag
+        type: boolean
+        default: false
       keep_source_image:
         description: Keep source image for the next build
         type: boolean
@@ -42,11 +76,21 @@ permissions:
 
 concurrency:
   group: m5-image-acceptance
+  queue: max
   cancel-in-progress: false
 
 jobs:
   verify:
-    if: github.repository == 'MiniMillionaire/macos-image' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'MiniMillionaire/macos-image' && github.ref == 'refs/heads/main' &&
+      (!inputs.publish_after_acceptance || (
+        github.actor == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+        github.triggering_actor == (vars.TRUSTED_ACTOR || 'cocoa-xu')))
+    outputs:
+      attempt: ${{ steps.prepare.outputs.attempt }}
+      artifact: ${{ steps.receipt.outputs.artifact-id }}
+      candidate: ${{ steps.prepare.outputs.candidate }}
+      reference: ${{ steps.prepare.outputs.reference }}
     environment: image-acceptance
     runs-on: [self-hosted, macOS, ARM64, macos-image-secondary]
     timeout-minutes: ${{ inputs.image_type == 'xcode' && 360 || 120 }}
@@ -56,11 +100,15 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       BUILD_RUN: ${{ inputs.build_run_id }}
+      BUILD_RUN_ATTEMPT: ${{ inputs.build_run_attempt }}
+      EXPECTED_REFERENCE: ${{ inputs.expected_reference }}
       MACOS_VERSION: ${{ inputs.macos_version }}
       IMAGE_TYPE: ${{ inputs.image_type }}
       XCODE_VERSION: ${{ inputs.xcode_version }}
       XCODE_FLAVOR: ${{ inputs.xcode_flavor }}
-      MISO_BOOT_CYCLES: ${{ inputs.image_type == 'xcode' && inputs.xcode_flavor == 'slim' && '2' || '1' }}
+      PUBLISH_AFTER_ACCEPTANCE: ${{ inputs.publish_after_acceptance }}
+      TRUSTED_ACTOR: ${{ vars.TRUSTED_ACTOR || 'cocoa-xu' }}
+      MISO_BOOT_CYCLES: ${{ (inputs.publish_after_acceptance || (inputs.image_type == 'xcode' && inputs.xcode_flavor == 'slim')) && '2' || '1' }}
       KEEP_SOURCE_IMAGE: ${{ inputs.keep_source_image }}
       TART_VERSION: 2.40.1
       IMAGE_STORAGE_DIRECTORY: ${{ inputs.storage_directory || vars.IMAGE_STORAGE_DIRECTORY }}
@@ -69,7 +117,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Set workspace
+        id: workspace
         run: |
+          if [[ "$PUBLISH_AFTER_ACCEPTANCE" == true ]]; then
+            IMAGE_ACCEPTANCE_ID=$(uuidgen)
+            echo "IMAGE_ACCEPTANCE_ID=$IMAGE_ACCEPTANCE_ID" >> "$GITHUB_ENV"
+            echo "id=$IMAGE_ACCEPTANCE_ID" >> "$GITHUB_OUTPUT"
+          fi
           source ci/image-storage.sh
           image_storage_paths
           printf 'ACCEPTANCE_WORKSPACE=%s\n' "$IMAGE_ACCEPTANCE_WORKSPACE" >> "$GITHUB_ENV"
@@ -77,6 +131,7 @@ jobs:
         with:
           version: 0.5.25
       - name: Download candidate and prepare verification tools
+        id: prepare
         run: bash ci/acceptance/prepare.sh
       - name: Verify a disposable VM clone
         run: bash ci/acceptance/run.sh
@@ -88,9 +143,64 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: acceptance-${{ inputs.macos_version }}-${{ inputs.image_type }}-${{ inputs.xcode_flavor }}-${{ github.run_id }}
+          name: acceptance-${{ inputs.macos_version }}-${{ inputs.image_type }}-${{ inputs.xcode_flavor }}-${{ github.run_id }}${{ inputs.publish_after_acceptance && format('-{0}-{1}', github.run_attempt, steps.workspace.outputs.id) || '' }}
           path: |
             ${{ env.ACCEPTANCE_WORKSPACE }}/evidence
             ${{ env.ACCEPTANCE_WORKSPACE }}/runtime
             ${{ env.ACCEPTANCE_WORKSPACE }}/cloud
+          overwrite: true
           retention-days: 30
+      - name: Upload publication receipt
+        id: receipt
+        if: success() && inputs.publish_after_acceptance
+        uses: actions/upload-artifact@v7
+        with:
+          name: publication-receipt-${{ github.run_id }}-${{ github.run_attempt }}-${{ steps.prepare.outputs.candidate }}-${{ inputs.image_type }}-${{ steps.workspace.outputs.id }}
+          path: ${{ env.ACCEPTANCE_WORKSPACE }}/evidence/acceptance.json
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: verify
+    if: >-
+      inputs.publish_after_acceptance && needs.verify.result == 'success' &&
+      github.repository == 'MiniMillionaire/macos-image' && github.ref == 'refs/heads/main' &&
+      github.actor == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+      github.triggering_actor == (vars.TRUSTED_ACTOR || 'cocoa-xu')
+    runs-on: ${{ inputs.image_type == 'xcode' && 'xcode-27' || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: macos-image-publication
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact || '0' }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/publication-receipt
+      - uses: cocoa-xu/miso@v0.5.25
+        if: inputs.image_type == 'xcode'
+        with:
+          version: 0.5.25
+      - uses: oras-project/setup-oras@v2
+        with:
+          version: 1.3.4
+      - name: Promote accepted digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_PROFILE: ${{ inputs.macos_version }}
+          VARIANT: ${{ inputs.image_type }}
+          XCODE_VERSION: ${{ inputs.xcode_version }}
+          XCODE_FLAVOR: ${{ inputs.xcode_flavor }}
+          BUILD_RUN: ${{ inputs.build_run_id }}
+          ACCEPTANCE_ATTEMPT: ${{ needs.verify.outputs.attempt }}
+          EXPECTED_CANDIDATE: ${{ needs.verify.outputs.candidate }}
+          EXPECTED_REFERENCE: ${{ needs.verify.outputs.reference }}
+        run: bash ci/promote-offline-image.sh "$RUNNER_TEMP/publication-receipt/acceptance.json"

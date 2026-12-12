@@ -1,0 +1,7 @@
+.runtime.exitCode == 0 and .runtime.manualGuestRepair == false and
+.runtime.authenticationAndInputVerified == true and
+.runtime.bootEvents.acceptance == 2 and
+(["health-boot-1", "health-boot-2", "original-requirements", "compile", "health", "final-desktop",
+  "credential-rotation-before-cold-boot", "credential-rotation-after-cold-boot"] - .runtime.checks | length == 0) and
+(if $variant != "vanilla" then ["base-tools", "tcc", "safari"] - .runtime.checks | length == 0 else true end) and
+(if $variant == "xcode" then ["runtime-startup", "xcode-tools", "xcode-gui"] - .runtime.checks | length == 0 else true end)

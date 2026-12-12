@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+[[ $# -le 1 ]] || exit 1
+
 [[ ${IMAGE_PROFILE:-} =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$IMAGE_PROFILE" != *..* ]] || exit 1
 [[ ${VARIANT:-} == vanilla || ${VARIANT:-} == base || ${VARIANT:-} == xcode ]] || exit 1
 [[ ${XCODE_FLAVOR:-full} == full || ${XCODE_FLAVOR:-full} == slim ]] || exit 1
@@ -13,23 +15,14 @@ config="$root/config/miso/$IMAGE_PROFILE"
 profile="$config/profile.json"
 record_kind=acceptance
 if [[ ${BEFORE_ACCEPTANCE:-false} == true ]]; then record_kind=publication; fi
-record="$config/$record_kind-$VARIANT.json"
 package_variant=$VARIANT
 publication_identity=$(offline_publication "$profile")
 tag=$(jq -r .tag <<< "$publication_identity")
+record="$config/$record_kind-$VARIANT.json"
 if [[ "$VARIANT" == xcode ]]; then
   [[ ${XCODE_VERSION:-} =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$XCODE_VERSION" != *..* ]] || exit 1
-  record="$config/$record_kind-xcode-$XCODE_VERSION.json"
-  if [[ ${XCODE_FLAVOR:-full} == slim ]]; then
-    package_variant=slim-xcode
-    record="$config/$record_kind-slim-xcode-$XCODE_VERSION.json"
-  fi
-  configuration=$(xcode_defaults miso "$config/xcode-$XCODE_VERSION.json" "${XCODE_FLAVOR:-full}")
-  if ! jq -e --argjson configuration "$configuration" --arg flavor "${XCODE_FLAVOR:-full}" \
-    '.xcodeConfiguration == $configuration and (.xcodeFlavor // "full") == $flavor' "$record" >/dev/null; then
-    printf 'Accepted Xcode configuration does not match the requested MISO profile.\n' >&2
-    exit 1
-  fi
+  if [[ ${XCODE_FLAVOR:-full} == slim ]]; then package_variant=slim-xcode; fi
+  record="$config/$record_kind-$package_variant-$XCODE_VERSION.json"
   xcode_tag=$XCODE_VERSION
   if [[ "$xcode_tag" =~ ^([0-9]+(\.[0-9]+)*)(beta|rc)([0-9]*)$ ]]; then
     xcode_tag="${BASH_REMATCH[1]}-${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
@@ -37,6 +30,31 @@ if [[ "$VARIANT" == xcode ]]; then
   tag="$tag-xcode$xcode_tag"
 fi
 [[ "$tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || exit 1
+record=${1-"$record"}
+if [[ "$VARIANT" == xcode ]]; then
+  configuration=$(xcode_defaults miso "$config/xcode-$XCODE_VERSION.json" "${XCODE_FLAVOR:-full}")
+  if ! jq -e --argjson configuration "$configuration" --arg flavor "${XCODE_FLAVOR:-full}" \
+    '.xcodeConfiguration == $configuration and (.xcodeFlavor // "full") == $flavor' "$record" >/dev/null; then
+    printf 'Accepted Xcode configuration does not match the requested MISO profile.\n' >&2
+    exit 1
+  fi
+fi
+if (( $# )); then
+  [[ -f "$record" && ! -L "$record" ]] || exit 1
+  [[ ${BEFORE_ACCEPTANCE:-false} == false && ${REPLACE_EXISTING:-false} == false ]] || exit 1
+  [[ ${BUILD_RUN:?} =~ ^[0-9]+$ && "$EXPECTED_CANDIDATE" == "$BUILD_RUN-"* &&
+     ${EXPECTED_CANDIDATE#*-} =~ ^[1-9][0-9]*$ && "$ACCEPTANCE_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || exit 1
+  runs="https://github.com/$GITHUB_REPOSITORY/actions/runs"
+  jq -e --arg build "$runs/$BUILD_RUN" --arg acceptance "$runs/$GITHUB_RUN_ID" \
+    --arg attempt "$ACCEPTANCE_ATTEMPT" --arg candidate "$EXPECTED_CANDIDATE" \
+    --arg reference "$EXPECTED_REFERENCE" --arg profile "$IMAGE_PROFILE" '
+    .schemaVersion == 1 and .profile == $profile and .reference == $reference and
+    .buildRun == $build and .buildCandidate == $candidate and
+    .acceptanceRun == $acceptance and .acceptanceAttempt == $attempt and
+    .runtime.review == null and .publicationApproval == null
+  ' "$record" >/dev/null
+  jq -e --arg variant "$VARIANT" -f "$root/ci/acceptance/two-boot.jq" "$record" >/dev/null
+fi
 offline_receipt_matches_profile "$record" "$profile" "$IMAGE_PROFILE"
 jq -L "$root/ci" -e 'include "disk-shrink"; .diskShrink | valid_disk_shrink' "$record" >/dev/null
 jq -e --argjson target "$(jq .target "$profile")" --arg variant "$VARIANT" '
@@ -82,6 +100,12 @@ if existing=$(oras resolve "$published" --registry-config "$scratch/anonymous.js
     printf 'Refusing to replace existing tag without replace_existing: %s\n' "$published" >&2
     exit 1
   fi
+else
+  oras repo tags "$repository" --registry-config "$scratch/anonymous.json" > "$scratch/tags.txt"
+  if grep -Fxq -- "$tag" "$scratch/tags.txt"; then
+    cat "$scratch/existing.log" >&2
+    exit 1
+  fi
 fi
 if [[ "$existing" != "$digest" ]]; then
   printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" \
@@ -96,13 +120,16 @@ build_run=$(jq -er '.buildRun | split("/") | last' "$record")
 [[ "$build_run" =~ ^[0-9]+$ ]] || exit 1
 candidate_prefix="miso-$(jq -r .tag <<< "$publication_identity")"
 if [[ "$VARIANT" == xcode ]]; then candidate_prefix="$candidate_prefix-xcode-$XCODE_VERSION"; fi
-bash "$root/ci/cleanup-offline-candidates.sh" "$repository" "$tag" "$digest" "$candidate_prefix-$build_run-"
+cleanup_attempt=
+if (( $# )); then cleanup_attempt=${EXPECTED_CANDIDATE#*-}; fi
+CANDIDATE_ATTEMPT="$cleanup_attempt" bash "$root/ci/cleanup-offline-candidates.sh" "$repository" "$tag" "$digest" "$candidate_prefix-$build_run-"
 if jq -e '.supersededCandidate != null' "$record" >/dev/null; then
   previous=$(jq -er .supersededCandidate.reference "$record")
   previous_run=$(jq -er .supersededCandidate.run "$record")
   previous_digest=${previous##*@}
   [[ "$previous" == "$repository@$previous_digest" && "$previous_run" =~ ^[0-9]+-[0-9]+$ ]] || exit 1
-  bash "$root/ci/cleanup-offline-candidates.sh" "$repository" "$tag" "$digest" \
+  if (( $# )); then cleanup_attempt=${previous_run#*-}; fi
+  CANDIDATE_ATTEMPT="$cleanup_attempt" bash "$root/ci/cleanup-offline-candidates.sh" "$repository" "$tag" "$digest" \
     "$candidate_prefix-${previous_run%-*}-" "$previous_digest"
 fi
 printf 'Published %s at %s.\n\n' "$published" "$digest" >> "$GITHUB_STEP_SUMMARY"

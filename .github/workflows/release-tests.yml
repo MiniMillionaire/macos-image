@@ -4,12 +4,20 @@ on:
   pull_request:
     paths:
       - .github/workflows/release-tests.yml
+      - .github/workflows/accept-offline-image.yml
       - .github/workflows/miso-bootstrap-regression.yml
       - .github/workflows/release-image.yml
+      - ci/acceptance/prepare.sh
+      - ci/acceptance/record*.sh
+      - ci/acceptance/two-boot.jq
       - ci/check-release-host.sh
+      - ci/cleanup-offline-candidates.sh
+      - ci/promote-offline-image.sh
       - ci/image-storage.sh
       - ci/offline-profile.sh
       - ci/release-image.sh
+      - tests/accepted-candidate-promotion.sh
+      - tests/local-acceptance-record.sh
       - tests/release-image.sh
   workflow_dispatch:
 
@@ -25,3 +33,5 @@ jobs:
         with:
           persist-credentials: false
       - run: /bin/bash tests/release-image.sh
+      - run: /bin/bash tests/accepted-candidate-promotion.sh
+      - run: /bin/bash tests/local-acceptance-record.sh

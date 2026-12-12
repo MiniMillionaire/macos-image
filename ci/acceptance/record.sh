@@ -23,7 +23,8 @@ jq -n --slurpfile publication "$work/cloud/publication.json" \
   --rawfile checks "$work/runtime/checks.tsv" '
   $publication[0] as $p |
   {schemaVersion:1,target:$p.target,profile:$p.profile,publication:$p.publication,variant:$p.variant,reference:$p.reference,
-   sourceRevision:$p.revision,buildRun:$build[0].url,acceptanceRun:$run,
+   sourceRevision:$p.revision,buildRun:$build[0].url,buildCandidate:$p.run,
+   acceptanceRun:$run,acceptanceAttempt:env.GITHUB_RUN_ATTEMPT,
    anonymousDownloadVerified:true,constructionVMStarted:$p.vmStarted,componentInstallation:$p.componentInstallation,acceptedAt:$date,
    xcodeFlavor:$p.xcodeFlavor,diskShrink:$p.diskShrink,
    runtime:($runtime[0] + {rosettaInstalled:false,manualGuestRepair:false,

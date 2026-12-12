@@ -4,7 +4,7 @@ root=$(cd "$(dirname "$0")/.." && pwd -P)
 fixture=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$fixture"' EXIT
 mkdir -p "$fixture/ci/acceptance" "$fixture/work/evidence" "$fixture/work/tart/vms/source" "$fixture/home"
-cp "$root/ci/acceptance/record-local.sh" "$fixture/ci/acceptance/"
+cp "$root/ci/acceptance/"{record-local.sh,two-boot.jq} "$fixture/ci/acceptance/"
 printf '#!/bin/bash\nexit 0\n' > "$fixture/ci/acceptance/record.sh"
 cat > "$fixture/ci/publish-local-image.sh" <<'SCRIPT'
 #!/bin/bash

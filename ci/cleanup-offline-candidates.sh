@@ -5,6 +5,8 @@ repository=${1:?Repository is required}
 tag=${2:?Published tag is required}
 digest=${3:?Accepted digest is required}
 prefix=${4:?Candidate prefix is required}
+attempt=${CANDIDATE_ATTEMPT:-}
+[[ -z "$attempt" || "$attempt" =~ ^[1-9][0-9]*$ ]] || exit 1
 [[ "$repository" =~ ^ghcr.io/([a-z0-9-]+)/([a-z0-9.-]+)$ ]] || exit 1
 owner=${BASH_REMATCH[1]}
 package=${BASH_REMATCH[2]}
@@ -21,12 +23,12 @@ gh api --paginate "$endpoint?per_page=100" > "$scratch/versions.json"
 source_digest=${5:-$digest}
 [[ "$source_digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
 if [[ -n ${5:-} ]]; then [[ "$source_digest" != "$digest" ]] || exit 1; fi
-jq -rs --arg digest "$digest" --arg tag "$tag" --arg prefix "$prefix" '
+jq -rs --arg digest "$digest" --arg tag "$tag" --arg prefix "$prefix" --arg attempt "$attempt" '
   add | . as $versions |
   map(select(.name == $digest and (.metadata.container.tags | index($tag)))) |
   if length != 1 then error("Published package version is ambiguous") else $versions end |
   [.[].metadata.container.tags[] | select(startswith($prefix) and
-    (ltrimstr($prefix) | test("^[0-9]+$")))] | unique | .[]
+    (ltrimstr($prefix) | test("^[0-9]+$")) and ($attempt == "" or . == ($prefix + $attempt)))] | unique | .[]
 ' "$scratch/versions.json" > "$scratch/candidates.txt"
 [[ -s "$scratch/candidates.txt" ]] || exit 0
 printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" \

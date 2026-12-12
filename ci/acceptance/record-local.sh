@@ -6,15 +6,7 @@ work=${ACCEPTANCE_WORKSPACE:?}
 [[ $(stat -f '%i %z %b %.9Fm %.9Fc' "$work/tart/vms/source/"{disk.img,nvram.bin,config.json}) == \
   "$(cat "$work/evidence/prepared-source-state.txt")" ]] || exit 1
 /bin/bash "$root/ci/acceptance/record.sh"
-jq -e --arg variant "$IMAGE_TYPE" '
-  .runtime.exitCode == 0 and .runtime.manualGuestRepair == false and
-  .runtime.authenticationAndInputVerified == true and
-  .runtime.bootEvents.acceptance == 2 and
-  (["health-boot-1", "health-boot-2", "original-requirements", "compile", "health", "final-desktop",
-    "credential-rotation-before-cold-boot", "credential-rotation-after-cold-boot"] - .runtime.checks | length == 0) and
-  (if $variant != "vanilla" then ["base-tools", "tcc", "safari"] - .runtime.checks | length == 0 else true end) and
-  (if $variant == "xcode" then ["runtime-startup", "xcode-tools", "xcode-gui"] - .runtime.checks | length == 0 else true end)
-' "$work/evidence/acceptance.json" >/dev/null
+jq -e --arg variant "$IMAGE_TYPE" -f "$root/ci/acceptance/two-boot.jq" "$work/evidence/acceptance.json" >/dev/null
 directory="$HOME/.local/share/macos-image/publications/$LOCAL_PUBLICATION"
 [[ ! -e "$directory" && ! -L "$directory" ]] || exit 1
 umask 077

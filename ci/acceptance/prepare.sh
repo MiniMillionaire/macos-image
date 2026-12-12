@@ -17,13 +17,24 @@ image_storage_require_directory "$IMAGE_CACHE_ROOT/acceptance"
 image_storage_require_same_volume "$work" "$IMAGE_CACHE_ROOT/acceptance"
 printf 'Acceptance workspace: %s\nImage cache: %s\n' "$work" "$IMAGE_CACHE_ROOT"
 mkdir -p "$work/cloud" "$work/tools" "$work/tart/vms" "$work/evidence"
-gh run view "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" \
-  --json status,conclusion,headBranch,headSha,workflowName,url > "$work/evidence/build-run.json"
-jq -e '.status == "completed" and (.conclusion == "success" or .conclusion == "failure") and
-  .headBranch == "main" and .workflowName == "Build offline macOS images"' \
-  "$work/evidence/build-run.json" >/dev/null
-attempt=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" --jq .run_attempt)
-[[ "$attempt" =~ ^[0-9]+$ ]] || exit 1
+endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN"
+if [[ -n ${BUILD_RUN_ATTEMPT:-} ]]; then
+  [[ "$BUILD_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || exit 1
+  endpoint="$endpoint/attempts/$BUILD_RUN_ATTEMPT"
+fi
+gh api "$endpoint" | jq -e --arg id "$BUILD_RUN" --arg repo "$GITHUB_REPOSITORY" \
+  --argjson publish "${PUBLISH_AFTER_ACCEPTANCE:-false}" --arg actor "${TRUSTED_ACTOR:-cocoa-xu}" '
+  select((.id | tostring) == $id and .repository.full_name == $repo and .status == "completed" and
+    (.conclusion == "success" or .conclusion == "failure") and .head_branch == "main" and
+    .path == ".github/workflows/offline-image.yml" and
+    (if $publish then .conclusion == "success" and .event == "workflow_dispatch" and
+      .head_repository.full_name == $repo and .actor.login == $actor and .triggering_actor.login == $actor
+     else true end)) |
+  {status,conclusion,headBranch:.head_branch,headSha:.head_sha,workflowName:.name,attempt:.run_attempt,
+   url:("https://github.com/" + $repo + "/actions/runs/" + $id)}
+' > "$work/evidence/build-run.json"
+attempt=$(jq -er .attempt "$work/evidence/build-run.json")
+[[ "$attempt" =~ ^[1-9][0-9]*$ && ( -z ${BUILD_RUN_ATTEMPT:-} || "$BUILD_RUN_ATTEMPT" == "$attempt" ) ]] || exit 1
 pattern="offline-$MACOS_VERSION-$IMAGE_TYPE-$BUILD_RUN-$attempt"
 if [[ "$IMAGE_TYPE" == xcode ]]; then
   [[ "$XCODE_VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$XCODE_VERSION" != *..* ]] || exit 1
@@ -59,6 +70,12 @@ fi
 { sw_vers; sysctl hw.model hw.memsize; miso --version; } > "$work/evidence/host.txt"
 unset MISO_REGISTRY_USERNAME MISO_REGISTRY_PASSWORD
 reference=$(jq -er .reference "$publication")
+[[ -z ${EXPECTED_REFERENCE:-} || "$reference" == "$EXPECTED_REFERENCE" ]] || exit 1
+if [[ ${PUBLISH_AFTER_ACCEPTANCE:-false} == true ]]; then
+  jq -e --arg candidate "$BUILD_RUN-$attempt" '.run == $candidate' "$publication" >/dev/null
+  [[ "$reference" == "$repository@${reference##*@}" && ${reference##*@} =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+  printf 'reference=%s\ncandidate=%s\nattempt=%s\n' "$reference" "$BUILD_RUN-$attempt" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+fi
 cache="$IMAGE_CACHE_ROOT/acceptance/${reference##*@sha256:}"
 [[ ! -L "$cache" ]] || exit 1
 if [[ -d "$cache" ]]; then
