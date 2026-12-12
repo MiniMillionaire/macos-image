@@ -9,6 +9,10 @@ on:
         type: string
         default: '27.0.1'
         required: true
+      publish_after_acceptance:
+        description: Verify and publish the requested image after a successful build
+        type: boolean
+        default: false
       build_runner:
         description: Build runner
         type: choice
@@ -212,3 +216,24 @@ jobs:
       - name: Remove build workspace
         if: always()
         run: bash ci/offline-image.sh cleanup
+      - name: Record requested release
+        if: success() && inputs.publish_after_acceptance
+        run: |
+          set -euo pipefail
+          source ci/offline-profile.sh
+          evidence="$RUNNER_TEMP/offline-evidence/$TARGET_VARIANT"
+          [[ $(cat "$evidence/export.status") == exit=0 && $(cat "$evidence/publish.status") == exit=0 ]] || exit 1
+          offline_receipt_matches_profile "$evidence/publication.json" "config/miso/$IMAGE_PROFILE/profile.json" "$IMAGE_PROFILE"
+          jq -ce --arg run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --arg sha "$GITHUB_SHA" \
+            --arg profile "$IMAGE_PROFILE" --arg variant "$TARGET_VARIANT" --arg xcode "$XCODE_VERSION" --arg flavor "$XCODE_FLAVOR" '
+            select(.uploaded == true and .run == $run and .revision == $sha and .profile == $profile and .variant == $variant and
+              ($variant != "xcode" or (.xcodeVersion == $xcode and .xcodeFlavor == $flavor))) |
+            {run,revision,profile,target,publication,variant,reference,xcodeVersion,xcodeFlavor}
+          ' "$evidence/publication.json" > "$RUNNER_TEMP/release-request.json"
+      - uses: actions/upload-artifact@v7
+        if: success() && inputs.publish_after_acceptance
+        with:
+          name: release-request-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-request.json
+          if-no-files-found: error
+          retention-days: 30

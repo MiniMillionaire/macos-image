@@ -6,6 +6,8 @@ on:
       - .github/workflows/release-tests.yml
       - .github/workflows/accept-offline-image.yml
       - .github/workflows/miso-bootstrap-regression.yml
+      - .github/workflows/offline-image.yml
+      - .github/workflows/offline-release-continuation.yml
       - .github/workflows/release-image.yml
       - ci/acceptance/prepare.sh
       - ci/acceptance/record*.sh
@@ -18,6 +20,8 @@ on:
       - ci/release-image.sh
       - tests/accepted-candidate-promotion.sh
       - tests/local-acceptance-record.sh
+      - tests/offline-publication.sh
+      - tests/offline-release-continuation.sh
       - tests/release-image.sh
   workflow_dispatch:
 
@@ -35,3 +39,5 @@ jobs:
       - run: /bin/bash tests/release-image.sh
       - run: /bin/bash tests/accepted-candidate-promotion.sh
       - run: /bin/bash tests/local-acceptance-record.sh
+      - run: /bin/bash tests/offline-publication.sh
+      - run: /bin/bash tests/offline-release-continuation.sh

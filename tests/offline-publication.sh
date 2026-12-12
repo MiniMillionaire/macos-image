@@ -18,6 +18,9 @@ printf '%s\n' "$*" >> "$FIXTURE/registry-calls"
 case "$1" in
   resolve)
     if [[ "$2" == *@* || -f "$FIXTURE/published" ]]; then printf '%s\n' "$DIGEST"; else exit 1; fi ;;
+  repo)
+    [[ "$2" == tags ]] || exit 99
+    if [[ -f "$FIXTURE/published" ]]; then cat "$FIXTURE/published"; fi ;;
   login) cat >/dev/null ;;
   tag) printf '%s\n' "$3" > "$FIXTURE/published" ;;
   *) exit 99 ;;

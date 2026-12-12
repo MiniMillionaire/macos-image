@@ -1,0 +1,100 @@
+name: Release verified offline macOS image
+
+on:
+  workflow_run:
+    workflows: [Build offline macOS images]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  request:
+    if: >-
+      github.repository == 'MiniMillionaire/macos-image' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.path == '.github/workflows/offline-image.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.status == 'completed' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+      github.event.workflow_run.triggering_actor.login == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+      github.actor == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+      github.triggering_actor == (vars.TRUSTED_ACTOR || 'cocoa-xu')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    env:
+      BUILD_RUN: ${{ github.event.workflow_run.id }}
+      BUILD_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+    outputs:
+      coordinates: ${{ steps.validate.outputs.coordinates }}
+    steps:
+      - name: Find the release request from this build attempt
+        id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $BUILD_RUN =~ ^[1-9][0-9]*$ && $BUILD_ATTEMPT =~ ^[1-9][0-9]*$ && $BUILD_SHA =~ ^[0-9a-f]{40}$ ]] || exit 1
+          name="release-request-$BUILD_RUN-$BUILD_ATTEMPT"
+          artifact=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts?per_page=100" | jq -ers --arg name "$name" '
+            [.[].artifacts[] | select(.name == $name)] |
+            if length == 0 then ""
+            elif length == 1 then .[0] | select(.expired == false and .size_in_bytes > 0 and .size_in_bytes <= 16384) |
+              select(.digest | test("^sha256:[0-9a-f]{64}\\z")) | "\(.id) \(.digest)"
+            else error("Ambiguous release request") end')
+          if [[ -z "$artifact" ]]; then exit 0; fi
+          read -r id digest <<< "$artifact"
+          [[ $id =~ ^[1-9][0-9]*$ ]] || exit 1
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/request.zip"
+          [[ "sha256:$(shasum -a 256 "$RUNNER_TEMP/request.zip" | cut -d' ' -f1)" == "$digest" ]] || exit 1
+          [[ $(unzip -Z1 "$RUNNER_TEMP/request.zip") == release-request.json ]] || exit 1
+          unzip -p "$RUNNER_TEMP/request.zip" release-request.json > "$RUNNER_TEMP/release-request.json"
+          [[ $(wc -c < "$RUNNER_TEMP/release-request.json") -le 4096 ]] || exit 1
+          echo 'found=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.request.outputs.found == 'true'
+        with:
+          persist-credentials: false
+      - name: Validate the candidate against the release profile
+        if: steps.request.outputs.found == 'true'
+        id: validate
+        run: |
+          set -euo pipefail
+          source ci/offline-profile.sh
+          request="$RUNNER_TEMP/release-request.json"
+          profile=$(jq -er '.profile | select(test("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\z") and (contains("..") | not))' "$request")
+          config="config/miso/$profile/profile.json"
+          offline_receipt_matches_profile "$request" "$config" "$profile"
+          coordinates=$(jq -ce --arg run "$BUILD_RUN-$BUILD_ATTEMPT" --arg sha "$BUILD_SHA" --arg repo "$(jq -er .repository "$config")" '
+            select(.run == $run and .revision == $sha and
+              (if .variant == "xcode" then (.xcodeFlavor == "full" or .xcodeFlavor == "slim") and
+                 (.xcodeVersion | test("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\z") and (contains("..") | not))
+               else (.variant == "base" or .variant == "vanilla") and .xcodeVersion == null and .xcodeFlavor == null end)) |
+            (if .xcodeFlavor == "slim" then "slim-xcode" else .variant end) as $package |
+            select(.reference | startswith($repo + "-" + $package + "@") and (split("@") | length == 2) and
+              (split("@")[1] | test("^sha256:[0-9a-f]{64}\\z"))) |
+            {profile,variant,reference,xcodeVersion:(.xcodeVersion // ""),xcodeFlavor:(.xcodeFlavor // "full")}
+          ' "$request")
+          echo "coordinates=$coordinates" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: request
+    if: needs.request.outputs.coordinates != ''
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    uses: ./.github/workflows/accept-offline-image.yml
+    with:
+      build_run_id: ${{ format('{0}', github.event.workflow_run.id) }}
+      build_run_attempt: ${{ format('{0}', github.event.workflow_run.run_attempt) }}
+      macos_version: ${{ fromJSON(needs.request.outputs.coordinates).profile }}
+      image_type: ${{ fromJSON(needs.request.outputs.coordinates).variant }}
+      xcode_version: ${{ fromJSON(needs.request.outputs.coordinates).xcodeVersion }}
+      xcode_flavor: ${{ fromJSON(needs.request.outputs.coordinates).xcodeFlavor }}
+      expected_reference: ${{ fromJSON(needs.request.outputs.coordinates).reference }}
+      publish_after_acceptance: true
