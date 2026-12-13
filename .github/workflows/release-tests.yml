@@ -8,6 +8,7 @@ on:
       - .github/workflows/miso-bootstrap-regression.yml
       - .github/workflows/bottle-checkpoint.yml
       - .github/workflows/application-checkpoint.yml
+      - .github/workflows/final-base-checkpoint.yml
       - .github/workflows/bootstrap-checkpoint.yml
       - .github/workflows/offline-image.yml
       - .github/workflows/offline-release-continuation.yml
@@ -23,6 +24,8 @@ on:
       - ci/guest-bottles.sh
       - tests/bottle-layer.py
       - ci/construction/guest-software/**
+      - ci/construction/finalize-applications/**
+      - tests/final-base-checkpoint.py
       - tests/guest-software.py
       - ci/construction/prepare-upgraded.sh
       - scripts/guest/verify-image.sh
@@ -78,6 +81,7 @@ jobs:
       - run: python3 tests/bottle-layer.py
       - run: /bin/bash tests/bootstrap-checkpoint.sh
       - run: python3 tests/guest-software.py
+      - run: python3 -B tests/final-base-checkpoint.py
       - run: /bin/bash tests/checkpoint-carrier.sh
       - run: /bin/bash tests/release-image.sh
       - run: /bin/bash tests/acceptance-guards.sh
