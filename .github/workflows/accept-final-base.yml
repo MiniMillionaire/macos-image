@@ -1,0 +1,93 @@
+name: Accept and publish the completed Base checkpoint
+
+on:
+  workflow_call:
+    inputs:
+      marker_attempt:
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  accept:
+    if: >-
+      github.repository == 'MiniMillionaire/macos-image' && github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'MiniMillionaire/macos-image/.github/workflows/final-base-checkpoint.yml@refs/heads/main' &&
+      github.actor == (vars.TRUSTED_ACTOR || 'cocoa-xu') && github.triggering_actor == (vars.TRUSTED_ACTOR || 'cocoa-xu')
+    environment: image-acceptance
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: m5-image-acceptance
+      queue: max
+      cancel-in-progress: false
+    runs-on: [self-hosted, macOS, ARM64, macos-image-secondary]
+    timeout-minutes: 120
+    outputs:
+      publication: ${{ steps.verify.outputs.publication }}
+      profile: ${{ steps.verify.outputs.profile }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: cocoa-xu/miso@eecf51a45364cca89d0e4e0991c5dd984f13548e
+        with:
+          version: 0.5.29
+      - uses: actions/download-artifact@v8
+        with:
+          name: final-base-${{ github.run_id }}-${{ inputs.marker_attempt }}
+          path: ${{ runner.temp }}/registered-base
+      - name: Accept the registered stopped image
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRUSTED_ACTOR: ${{ vars.TRUSTED_ACTOR || 'cocoa-xu' }}
+          IMAGE_STORAGE_DIRECTORY: ${{ vars.IMAGE_STORAGE_DIRECTORY }}
+          MISO_VERSION: 0.5.29
+          MISO_BOOT_CYCLES: '2'
+          TART_VERSION: 2.40.1
+        run: bash ci/acceptance/final-base.sh "$RUNNER_TEMP/registered-base/final-base.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: accepted-base-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/final-base-acceptance.json
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: accept
+    permissions:
+      contents: read
+      packages: write
+    runs-on: [self-hosted, macOS, ARM64, macos-image-secondary]
+    timeout-minutes: 180
+    concurrency:
+      group: publish-accepted-base-${{ needs.accept.outputs.profile }}
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: cocoa-xu/miso@eecf51a45364cca89d0e4e0991c5dd984f13548e
+        with:
+          version: 0.5.29
+      - name: Publish the accepted digest
+        env:
+          LOCAL_PUBLICATION: ${{ needs.accept.outputs.publication }}
+          IMAGE_PROFILE: ${{ needs.accept.outputs.profile }}
+          VARIANT: base
+          MISO_VERSION: 0.5.29
+          MISO_REGISTRY_USERNAME: ${{ github.actor }}
+          MISO_REGISTRY_PASSWORD: ${{ github.token }}
+        run: |
+          bash ci/publish-local-image.sh
+          bash ci/publish-image-aliases.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: published-base-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/local-publication.json
+          if-no-files-found: error
+          retention-days: 30

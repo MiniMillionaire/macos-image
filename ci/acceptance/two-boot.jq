@@ -12,7 +12,9 @@ def stock_security:
       .loginUsers == ["admin"] and .sshProbeScreenRecordingAllowed == false) and (map(.bootSession | ascii_downcase) | unique | length == 2)) and
   (.runtime.stoppedPrivacy | (.dataVolumeUUID | session) and (.stores | keys == ["admin","system"] and
     all(.[]; .explicitAllowCount == 0 and (.databasePresent | type == "boolean") and (.overrideFiles | type == "array")))) and
-  checked(["stock-protections-1","stock-protections-2","base-tools","bootstrap-runtime","safari-service"]) and
+  (.runtime.timeMachine | (.mode == "explicitly-disabled" or .mode == "unconfigured") and
+    .configuredDestinations == 0 and .backupRunning == false) and
+  checked(["time-machine","stock-protections-1","stock-protections-2","base-tools","bootstrap-runtime","safari-service"]) and
   (if $variant == "base" then (.constructionSHA256 | sha) and .construction.target == .target and
     .construction.baseSecurityProfile == .baseSecurityProfile and .construction.stage == "base-final" and
     .construction.vmStarted == true and .construction.finalStopped == true and

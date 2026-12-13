@@ -39,9 +39,10 @@ jq -n --slurpfile publication "$work/cloud/publication.json" \
   > "$work/evidence/acceptance.json"
 if [[ -f "$work/runtime/stock-construction.json" ]]; then
   jq --slurpfile construction "$work/runtime/stock-construction.json" --slurpfile privacy "$work/runtime/stock-privacy.json" \
+    --slurpfile backup "$work/runtime/time-machine.log" \
     --slurpfile first "$work/runtime/stock-protections-1.log" --slurpfile second "$work/runtime/stock-protections-2.log" '
     . + $construction[0] | .runtime += {securityProfile:$construction[0].baseSecurityProfile,
-      securityBoots:[$first[0],$second[0]],stoppedPrivacy:$privacy[0]}
+      securityBoots:[$first[0],$second[0]],stoppedPrivacy:$privacy[0],timeMachine:$backup[0]}
   ' "$work/evidence/acceptance.json" > "$work/evidence/acceptance-stock.json"
   mv "$work/evidence/acceptance-stock.json" "$work/evidence/acceptance.json"
 fi

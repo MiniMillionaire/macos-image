@@ -118,7 +118,7 @@ class StockPolicyTest(unittest.TestCase):
         sessions = ["33b9b024-d76f-468c-b75b-2f995fe7c37a", "ed7279ce-361f-41d7-b0bb-2f9ff2be146f"]
         checks = """health-boot-1 health-boot-2 original-requirements compile health final-desktop
             credential-rotation-before-cold-boot credential-rotation-after-cold-boot remote-authentication
-            stock-protections-1 stock-protections-2 base-tools bootstrap-runtime safari-service""".split()
+            time-machine stock-protections-1 stock-protections-2 base-tools bootstrap-runtime safari-service""".split()
         for version, (build, _, _) in migration.TARGETS.items():
             target = {"version": version, "build": build}
             record = {"target": target, "baseSecurityProfile": profile, "constructionVMStarted": True,
@@ -128,6 +128,7 @@ class StockPolicyTest(unittest.TestCase):
                 "stages": {n: "6" * 64 for n in ("security", "settings", "certificates", "cleanup")}},
                 "runtime": {"exitCode": 0, "manualGuestRepair": False, "authenticationVerified": True,
                     "bootEvents": {"acceptance": 2}, "checks": checks[:], "securityProfile": profile,
+                    "timeMachine": {"mode":"unconfigured","configuredDestinations":0,"backupRunning":False},
                     "securityBoots": [{"bootSession": sess, "sipEnabled": True, "authenticatedRootEnabled": True,
                         "loginUsers": ["admin"], "sshProbeScreenRecordingAllowed": False} for sess in sessions],
                     "stoppedPrivacy": {"dataVolumeUUID": sessions[0], "stores": {n: {"databasePresent": True,
@@ -148,6 +149,10 @@ class StockPolicyTest(unittest.TestCase):
             bad = copy.deepcopy(record)
             bad["runtime"]["stoppedPrivacy"]["stores"]["admin"]["explicitAllowCount"] = 1
             self.assertFalse(qualifies(bad))
+            for key, value in (("mode","unknown"), ("configuredDestinations",1), ("backupRunning",True)):
+                bad = copy.deepcopy(record)
+                bad["runtime"]["timeMachine"][key] = value
+                self.assertFalse(qualifies(bad))
             record["runtime"]["checks"] += ["runtime-startup", "xcode-tools", "xcode-ddi", "mobile-tools", "simulator-ios-23A1"]
             self.assertFalse(qualifies(record, "xcode"))
             record["parentReference"] = "ghcr.io/minimillionaire/macos-tahoe-base@sha256:" + "8" * 64
