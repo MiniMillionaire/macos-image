@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import copy
+import hashlib
 import importlib.util
 import json
 import plistlib
@@ -71,6 +73,85 @@ class StockPolicyTest(unittest.TestCase):
             (folder / "TCC.db").symlink_to(root / "other")
             with self.assertRaisesRegex(ValueError, "Invalid guest privacy evidence"):
                 privacy.audit(root)
+
+    def test_construction_requires_matching_stage_and_source_bytes(self):
+        construction = load("construction", "ci/acceptance/stock-construction.py")
+        target = {"version": "26.6", "build": "25G72"}
+        policy = construction.PROFILE
+        session = "18af4ada-6b4e-4506-a6cb-fc97d0a10d01"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def save(name, obj):
+                raw = json.dumps(obj).encode()
+                (root / name).write_bytes(raw)
+                return hashlib.sha256(raw).hexdigest()
+
+            source = {"applicationRun": "140-1", "bottleRun": "139-1", "applicationArtifactID": 123,
+                      "source03ManifestSHA256": "5" * 64, "recipeSHA256": "6" * 64}
+            source["applicationCheckpointSHA256"] = save("application-checkpoint.json", {
+                "source": {"sourceRun": "139-1"}, "result": {"target": target, "stage": "base-applications",
+                    "baseComplete": False, "recipeSHA256": source["recipeSHA256"],
+                    "source03ManifestSHA256": source["source03ManifestSHA256"]}})
+            stages = {name: save(name + ".json", {"stage": name}) for name in ("settings", "certificates", "cleanup")}
+            previous = save("screen-policy-migration.json", {"schemaVersion": 1, "target": target, "readonlyVerified": True,
+                "otherPolicyPreserved": True, "projectScreenRecordingGrantRemoved": True,
+                "beforeSHA256": "1" * 64, "afterSHA256": "2" * 64})
+            stages["security"] = save("security.json", {"stage": "security", "target": target,
+                "baseSecurityProfile": policy, "bootSession": session, "sipEnabled": True, "authenticatedRootEnabled": True,
+                "screenRecordingPregrantApplied": False, "inheritedPolicyMigrationSHA256": previous})
+            provenance = {"schemaVersion": 1, "stage": "base-final", "target": target, "variant": "base",
+                          "baseSecurityProfile": policy, "vmStarted": True, "finalStopped": True,
+                          "bootSession": session, "source": source, "stages": stages}
+            sha = save("construction.json", provenance)
+            publication = {"target": target, "variant": "base", "vmStarted": True, "runtimeVerified": False,
+                           "baseSecurityProfile": policy, "constructionSHA256": sha}
+            save("publication.json", publication)
+            profile = {"target": target, "baseSecurityProfile": policy}
+            self.assertEqual(construction.validate(root, profile, "base")["constructionSHA256"], sha)
+            save("certificates.json", {"changed": True})
+            with self.assertRaisesRegex(ValueError, "Changed receipt"):
+                construction.validate(root, profile, "base")
+
+    def test_promotion_checks_both_real_sessions_and_stopped_grants(self):
+        profile = "stock-protections-no-screen-recording"
+        sessions = ["33b9b024-d76f-468c-b75b-2f995fe7c37a", "ed7279ce-361f-41d7-b0bb-2f9ff2be146f"]
+        checks = """health-boot-1 health-boot-2 original-requirements compile health final-desktop
+            credential-rotation-before-cold-boot credential-rotation-after-cold-boot remote-authentication
+            stock-protections-1 stock-protections-2 base-tools bootstrap-runtime safari-service""".split()
+        for version, (build, _, _) in migration.TARGETS.items():
+            target = {"version": version, "build": build}
+            record = {"target": target, "baseSecurityProfile": profile, "constructionVMStarted": True,
+                "constructionSHA256": "4" * 64, "construction": {"target": target, "baseSecurityProfile": profile,
+                "stage": "base-final", "vmStarted": True, "finalStopped": True,
+                "source": {"applicationCheckpointSHA256": "5" * 64},
+                "stages": {n: "6" * 64 for n in ("security", "settings", "certificates", "cleanup")}},
+                "runtime": {"exitCode": 0, "manualGuestRepair": False, "authenticationVerified": True,
+                    "bootEvents": {"acceptance": 2}, "checks": checks[:], "securityProfile": profile,
+                    "securityBoots": [{"bootSession": sess, "sipEnabled": True, "authenticatedRootEnabled": True,
+                        "loginUsers": ["admin"], "sshProbeScreenRecordingAllowed": False} for sess in sessions],
+                    "stoppedPrivacy": {"dataVolumeUUID": sessions[0], "stores": {n: {"databasePresent": True,
+                        "explicitAllowCount": 0, "overrideFiles": []} for n in ("system", "admin")}}}}
+
+            def qualifies(data, variant="base"):
+                proc = subprocess.run(["jq", "-e", "--arg", "variant", variant, "-f",
+                                      str(ROOT / "ci/acceptance/two-boot.jq")], input=json.dumps(data),
+                                      text=True, capture_output=True)
+                return proc.returncode == 0
+
+            self.assertTrue(qualifies(record))
+            for key, value in (("sipEnabled", False), ("authenticatedRootEnabled", False), ("loginUsers", ["other"]),
+                               ("sshProbeScreenRecordingAllowed", True), ("bootSession", sessions[0])):
+                bad = copy.deepcopy(record)
+                bad["runtime"]["securityBoots"][1][key] = value
+                self.assertFalse(qualifies(bad))
+            bad = copy.deepcopy(record)
+            bad["runtime"]["stoppedPrivacy"]["stores"]["admin"]["explicitAllowCount"] = 1
+            self.assertFalse(qualifies(bad))
+            record["runtime"]["checks"] += ["runtime-startup", "xcode-tools", "xcode-ddi", "mobile-tools", "simulator-ios-23A1"]
+            self.assertFalse(qualifies(record, "xcode"))
+            record["parentReference"] = "ghcr.io/minimillionaire/macos-tahoe-base@sha256:" + "8" * 64
+            self.assertTrue(qualifies(record, "xcode"))
 
     def test_legacy_evidence_cannot_qualify_either_stock_target(self):
         for version, (build, _, _) in migration.TARGETS.items():

@@ -50,7 +50,9 @@ def audit_overrides(folder):
             raise ValueError(f"Unrecognized guest policy in {folder.name}/{name}")
         entries = services.get(SCREEN_RECORDING_POLICY, [])
         if not isinstance(entries, list) or any(not isinstance(entry, dict) or
-                not (entry.get("Allowed") is False or entry.get("Authorization") == "Deny") for entry in entries):
+                not ((entry.get("Allowed") is False or entry.get("Authorization") == "Deny") and
+                     entry.get("Allowed", False) is False and entry.get("Authorization", "Deny") == "Deny")
+                for entry in entries):
             raise ValueError(f"Guest screen recording policy present in {folder.name}/{name}")
         overrides.append(name)
     return overrides

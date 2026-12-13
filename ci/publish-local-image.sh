@@ -27,6 +27,12 @@ source_state() { stat -f '%i %z %b %.9Fm %.9Fc' "$source/"{disk.img,nvram.bin,co
 jq -e --slurpfile shrink "$directory/disk-shrink.json" '.diskShrink == $shrink[0]' "$record" >/dev/null ||
   fail 'Acceptance does not cover the shrunk image.'
 
+source "$root/ci/offline-profile.sh"
+security=$(base_security_profile "$profile")
+if [[ "$VARIANT" != vanilla && "$security" != legacy ]]; then
+  jq -e --arg variant "$VARIANT" -f "$root/ci/acceptance/two-boot.jq" "$record" >/dev/null ||
+    fail 'The accepted image lacks verified stock protection and construction evidence.'
+fi
 accepted_variant=$VARIANT
 package_variant=$VARIANT
 if [[ "$VARIANT" == xcode && ${XCODE_FLAVOR:-full} == slim ]]; then
@@ -145,6 +151,9 @@ if [[ "$upload" == true ]]; then
     --label "dev.macos-image.publication-tag=$tag"
     --label "dev.macos-image.prerelease=$(jq -r .prerelease "$record")"
     --label "dev.macos-image.variant=$VARIANT" --label "dev.macos-image.miso=$MISO_VERSION")
+  if [[ "$VARIANT" != vanilla && "$security" != legacy ]]; then
+    labels+=(--label "dev.macos-image.base-security-profile=$security")
+  fi
   if [[ "$VARIANT" == xcode ]]; then
     labels+=(--label "dev.macos-image.xcode-flavor=${XCODE_FLAVOR:-full}"
       --label "dev.macos-image.xcode-version=$(jq -r .xcodeConfiguration.version "$record")"

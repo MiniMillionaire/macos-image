@@ -55,7 +55,9 @@ finish() {
   exit "$result"
 }
 trap finish EXIT
-open "/Applications/Xcode_$xcode_version.app/Contents/Applications/DeviceHub.app"
+if [[ ${BASE_SECURITY_PROFILE:-legacy} == legacy ]]; then
+  open "/Applications/Xcode_$xcode_version.app/Contents/Applications/DeviceHub.app"
+fi
 xcrun simctl boot "$udid"
 /usr/bin/perl -e 'alarm 300; exec @ARGV' xcrun simctl bootstatus "$udid" -b
 xcrun simctl list devices --json | jq -e --arg runtime "$identifier" --arg udid "$udid" '[.devices[$runtime][]|select(.udid == $udid and .state == "Booted" and .isAvailable == true)]|length == 1'

@@ -37,6 +37,14 @@ jq -n --slurpfile publication "$work/cloud/publication.json" \
      checks:($checks | split("\n") | map(select(length > 0) | split(" ")[0])),
      authenticationVerified:true,diagnostics:$diagnostics})}' \
   > "$work/evidence/acceptance.json"
+if [[ -f "$work/runtime/stock-construction.json" ]]; then
+  jq --slurpfile construction "$work/runtime/stock-construction.json" --slurpfile privacy "$work/runtime/stock-privacy.json" \
+    --slurpfile first "$work/runtime/stock-protections-1.log" --slurpfile second "$work/runtime/stock-protections-2.log" '
+    . + $construction[0] | .runtime += {securityProfile:$construction[0].baseSecurityProfile,
+      securityBoots:[$first[0],$second[0]],stoppedPrivacy:$privacy[0]}
+  ' "$work/evidence/acceptance.json" > "$work/evidence/acceptance-stock.json"
+  mv "$work/evidence/acceptance-stock.json" "$work/evidence/acceptance.json"
+fi
 if [[ "$IMAGE_TYPE" == xcode ]]; then
   jq --slurpfile xcode "$work/runtime/xcode-config.json" \
     '. + {xcodeConfiguration:$xcode[0].configuration}' "$work/evidence/acceptance.json" \

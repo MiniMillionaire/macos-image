@@ -115,6 +115,12 @@ int main(int argc, char **argv) {
         close(fd);
         return 2;
     }
+    const char *scope = getenv("VNC_AUTH_ONLY");
+    if (scope && strcmp(scope, "stock-protections-no-screen-recording") == 0) {
+        printf("{\"authenticated\":true,\"securityType\":%u}\n", selected);
+        close(fd);
+        return 0;
+    }
     uint8_t shared = 1, server[24];
     transfer(fd, &shared, 1, 1);
     transfer(fd, server, sizeof(server), 0);

@@ -453,6 +453,12 @@ retain_parent_image() {
 }
 
 base() {
+  local security
+  security=$(base_security_profile "$profile") || return 1
+  if [[ "$security" != legacy ]]; then
+    printf 'This Base profile is built by the registered applications finalizer.\n' >&2
+    return 1
+  fi
   base_recipe
   privileged "$miso" base build --source "$work/vanilla" --recipe "$work/recipe.json" \
     --inputs "$work" --output "$work/base" | tee "$evidence/base.json" >/dev/null

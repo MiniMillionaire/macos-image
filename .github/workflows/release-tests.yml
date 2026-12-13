@@ -13,6 +13,12 @@ on:
       - .github/workflows/offline-image.yml
       - .github/workflows/offline-release-continuation.yml
       - .github/workflows/release-image.yml
+      - ci/stock-policy-migration.py
+      - ci/*stock*policy.sh
+      - ci/*screen*policy.sh
+      - ci/acceptance/stock-*.py
+      - ci/acceptance/helpers/stock-protections.sh
+      - tests/stock-security.py
       - ci/acceptance/helpers/guest.sh
       - ci/acceptance/helpers/bootstrap-runtime.sh
       - ci/acceptance/helpers/vnc-smoke.c
@@ -87,6 +93,7 @@ jobs:
       - run: /bin/bash tests/acceptance-guards.sh
       - run: /bin/bash tests/bootstrap-runtime.sh
       - run: /bin/bash tests/acceptance-no-screen-capture.sh
+      - run: python3 tests/stock-security.py
       - run: python3 tests/screen-sharing-policy.py
       - run: node tests/desktop-windows.js
       - run: /bin/bash tests/accepted-candidate-promotion.sh

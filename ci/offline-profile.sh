@@ -49,25 +49,35 @@ xcode_defaults() {
   "$miso" xcode defaults "${options[@]}"
 }
 
+base_security_profile() {
+  jq -er 'if (.target == {version:"26.6",build:"25G72"} or .target == {version:"26.6.1",build:"25G76"})
+    then .baseSecurityProfile | select(. == "stock-protections-no-screen-recording")
+    elif .baseSecurityProfile != null then error("Unsupported Base security profile")
+    else "legacy" end' "$1"
+}
+
 native_base_reference() {
-  local profile=$1 base repository tag digest reference
+  local profile=$1 base repository tag digest reference security
+  security=$(base_security_profile "$profile") || return 1
   base=$(jq -er .nativeBase "$profile") || return 1
   repository=$(jq -er '.repository | select(test("^ghcr[.]io/minimillionaire/[a-z0-9-]+$"))' "$profile") || return 1
   repository="$repository-base"
   if [[ "$base" == "$repository@"* && "${base##*@}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-    printf '%s\n' "$base"
-    return
+    if [[ "$security" == legacy ]]; then printf '%s\n' "$base"; return; fi
+    reference=$base
+  else
+    tag=$(offline_publication "$profile" | jq -er .tag) || return 1
+    [[ "$base" == "$repository:$tag" ]] || return 1
+    digest=$(oras resolve "$base") || return 1
+    [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
+    reference="$repository@$digest"
   fi
-  tag=$(offline_publication "$profile" | jq -er .tag) || return 1
-  [[ "$base" == "$repository:$tag" ]] || return 1
-  digest=$(oras resolve "$base") || return 1
-  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
-  reference="$repository@$digest"
-  oras manifest fetch-config "$reference" | jq -e --slurpfile profile "$profile" '
+  oras manifest fetch-config "$reference" | jq -e --arg security "$security" --slurpfile profile "$profile" '
     .config.Labels as $labels | $profile[0].target as $target |
     $labels["dev.macos-image.variant"] == "base" and
     $labels["dev.macos-image.version"] == $target.version and
-    $labels["dev.macos-image.build"] == $target.build' >/dev/null || return 1
+    $labels["dev.macos-image.build"] == $target.build and
+    ($security == "legacy" or $labels["dev.macos-image.base-security-profile"] == $security)' >/dev/null || return 1
   printf '%s\n' "$reference"
 }
 
