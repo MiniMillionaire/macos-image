@@ -53,12 +53,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          repository: cocoa-xu/miso
-          ref: d6ad9b9ac74acc97d85a64e8639a078721c2a185
-          path: miso-source
-          persist-credentials: false
       - uses: cocoa-xu/miso@d6ad9b9ac74acc97d85a64e8639a078721c2a185
         with:
           version: 0.5.27
@@ -81,7 +75,7 @@ jobs:
           set -- python3 -B ci/construction/bottle-layer/consume-checkpoint.py \
             --profile "$IMAGE_PROFILE" --run "$SOURCE_RUN" --attempt "$SOURCE_ATTEMPT" \
             --runs-directory "$runs" --miso "$(command -v miso)" \
-            --ssh-pin-helper "$GITHUB_WORKSPACE/miso-source/Scripts/ci-bootstrap-pin.py" --request "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            --ssh-pin-helper "$GITHUB_WORKSPACE/ci/construction/bottle-layer/guest-public-key.py" --request "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then set -- "$@" --replay-incomplete; fi
           "$@"
           printf 'receipt=%s\n' "$runs/$SOURCE_RUN-$SOURCE_ATTEMPT/bottles/bottle-checkpoint.json" >> "$GITHUB_OUTPUT"

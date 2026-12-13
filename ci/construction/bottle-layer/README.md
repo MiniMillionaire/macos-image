@@ -31,14 +31,14 @@ Copies use explicit paths and disable recursive archiving. PAX retains Mac metad
 
 ## Run the unattended 02 → 03 stage
 
-The release runner uses this entry on the logged-in Apple Silicon build host. The production invocation takes the root journal from a completed `base build --through-bootstrap` and the journal SHA recorded by the release job. The MISO binary and public-key inspection helper are pinned outputs of the same trusted revision. The prepared recipe and its software directories must be present in the release workspace.
+The release runner uses this entry on the logged-in Apple Silicon build host. The production invocation takes the root journal from a completed `base build --through-bootstrap` and the journal SHA recorded by the release job. The runner pins the released MISO binary and the public-key reader from the trusted image workflow separately. The prepared recipe and its software directories must be present in the release workspace.
 
 ```sh
 python3 ci/construction/bottle-layer/run-stage.py \
   --bootstrap-journal "$checkpoint/journal.json" --bootstrap-journal-sha256 "$checkpoint_sha" \
   --recipe "$inputs/recipe.json" --recipe-sha256 "$recipe_sha" --input-root "$inputs" \
   --miso "$miso" --miso-sha256 "$miso_sha" \
-  --ssh-pin-helper "$miso_sources/Scripts/ci-bootstrap-pin.py" --ssh-pin-helper-sha256 "$pin_helper_sha" \
+  --ssh-pin-helper "ci/construction/bottle-layer/guest-public-key.py" --ssh-pin-helper-sha256 "$pin_helper_sha" \
   --output "$new_stage_workspace"
 ```
 
@@ -48,4 +48,4 @@ The factory checks its product/build, installs the resolved bottles with `miso b
 
 A completed, trusted **Prepare stopped Base bootstrap** attempt automatically triggers **Verify stopped Base bottles**. Manual dispatch accepts the same bootstrap run ID, attempt and profile for recovery. The consumer authenticates the exact GitHub artifact, accepted Vanilla and retained checkpoint. It takes an exclusive lock for that source attempt and returns the saved result on repeated delivery after checking the stopped carrier identity and cold-boot evidence.
 
-The consumer uses the MISO 0.5.27 binary and public-key helper from its release commit. It clones the producer's APFS carrier. The normal runner prepares the factory layer and performs cold acceptance. The dedicated builder VM mounts the independent clone with ownership enabled and runs the fixed stage 03 importer. The producer run's sibling `bottles/bottle-checkpoint.json` identifies the successful consumer workspace and its `share/workspace.sparseimage`. The completed bundle is inside that carrier at `work/bottle-stage/03-bottles/bundle`.
+The consumer uses the MISO 0.5.27 binary and public-key helper from its release commit. It clones the producer's APFS carrier. The normal runner prepares the factory layer and performs cold acceptance. The dedicated builder VM mounts the independent clone with ownership enabled and runs the fixed stage 03 importer. The runner mounts independent raw disks read-only in one attachment and selects the unique Data role on its main physical store. The runner uses that same path to read the public SSH key from a private COW before authenticating each new boot. The producer run's sibling `bottles/bottle-checkpoint.json` identifies the successful consumer workspace and its `share/workspace.sparseimage`. The completed bundle is inside that carrier at `work/bottle-stage/03-bottles/bundle`.

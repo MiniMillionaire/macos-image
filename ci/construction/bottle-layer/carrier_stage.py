@@ -18,7 +18,7 @@ from software_common import json_bytes, regular_input, require
 HERE = Path(__file__).resolve().parent
 CI = HERE.parents[1]
 MISO_SHA = "85e262dd578afe747f78ef306cac729a6cd3eb527cc06afd1bc3e4c3cda7366d"
-PIN_SHA = "ecf13d592fabe5c3cabed4efd67299b99b97163da5c9b2765c591707aa0d7164"
+PIN_SHA = "4202c1d6db95160012fed3e7df2cd6451a5396bd12b0014b2203302609ef07b5"
 
 
 def validate_layout(desc):
