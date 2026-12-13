@@ -6,8 +6,12 @@ if [[ ${1:-} == guest ]]; then
   [[ $(id -u) == 0 ]]
   version=$2
   operation=$3
-  case "$version/$operation" in 26.6/bootstrap|26.6.1/bootstrap|26.6/bottles|26.6.1/bottles) ;; *) exit 1 ;; esac
+  case "$version/$operation" in 26.6/bootstrap|26.6.1/bootstrap|26.6/bottles|26.6.1/bottles|26.6/shrink|26.6.1/shrink|26.6/restore-stock-policy|26.6.1/restore-stock-policy) ;; *) exit 1 ;; esac
   share='/Volumes/My Shared Files/control'
+  case "$operation" in
+    shrink) exec /bin/bash "$root/ci/shrink-image.sh" "$share/image" "$share/disk-shrink.json" ;;
+    restore-stock-policy) exec /bin/bash "$root/ci/restore-stock-policy.sh" "$version" "$share" ;;
+  esac
   scratch=$(mktemp -d /private/tmp/miso-bootstrap.XXXXXXXX)
   volume="$scratch/workspace"
   mkdir -m 700 "$volume"
@@ -29,11 +33,15 @@ fi
 [[ $(id -u) != 0 ]]
 version=$1
 operation=${5:?Missing builder operation}
-case "$version/$operation" in 26.6/bootstrap|26.6.1/bootstrap|26.6/bottles|26.6.1/bottles) ;; *) exit 1 ;; esac
+case "$version/$operation" in 26.6/bootstrap|26.6.1/bootstrap|26.6/bottles|26.6.1/bottles|26.6/shrink|26.6.1/shrink|26.6/restore-stock-policy|26.6.1/restore-stock-policy) ;; *) exit 1 ;; esac
 job=$(cd "${2:?Missing private job directory}" && pwd -P)
 fixture=$(cd "${3:?Missing enrolled builder fixture}/guest" && pwd -P)
 inputs=$(cd "${4:?Missing read-only inputs}" && pwd -P)
-[[ -f "$job/share/workspace.sparseimage" && ! -L "$job/share/workspace.sparseimage" ]]
+if [[ "$operation" == shrink || "$operation" == restore-stock-policy ]]; then
+  [[ -f "$job/share/image/disk.img" && ! -L "$job/share/image/disk.img" ]]
+else
+  [[ -f "$job/share/workspace.sparseimage" && ! -L "$job/share/workspace.sparseimage" ]]
+fi
 [[ -f "$fixture/ssh_config" && ! -L "$fixture/ssh_config" ]]
 export TART_HOME="$job/tart" TART_NO_AUTO_PRUNE=1
 vm="$TART_HOME/vms/bootstrap"
