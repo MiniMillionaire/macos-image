@@ -53,6 +53,13 @@ if [[ "$IMAGE_TYPE" == xcode ]]; then
     > "$work/evidence/acceptance-xcode.json"
   mv "$work/evidence/acceptance-xcode.json" "$work/evidence/acceptance.json"
 fi
+if [[ "$IMAGE_TYPE" == xcode && ${XCODE_FLAVOR:-full} == slim && -f "$work/runtime/stock-construction.json" ]]; then
+  jq --slurpfile construction "$work/cloud/spotlight-indexing.json" \
+    --slurpfile first "$work/runtime/spotlight-1.log" --slurpfile second "$work/runtime/spotlight-2.log" '
+    .spotlightConstruction = $construction[0] | .runtime.spotlightBoots = [$first[0], $second[0]]
+  ' "$work/evidence/acceptance.json" > "$work/evidence/acceptance-spotlight.json"
+  mv "$work/evidence/acceptance-spotlight.json" "$work/evidence/acceptance.json"
+fi
 if [[ -f "$work/runtime/system-policy-final.json" ]]; then
   jq --slurpfile policy "$work/runtime/system-policy-final.json" \
     --slurpfile boots "$work/runtime/boot-times.json" \

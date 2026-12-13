@@ -78,6 +78,8 @@ on:
       - tests/grow-tart-image.py
       - scripts/guest/grow-filesystem.sh
       - templates/xcode.pkr.hcl
+      - templates/slim-xcode.pkr.hcl
+      - scripts/guest/spotlight-indexing.py
       - scripts/guest/verify-resize.sh
       - templates/resize.pkr.hcl
       - templates/update-macos.pkr.hcl

@@ -3,6 +3,21 @@ def stock_target:
 def checked($names): ($names - .runtime.checks | length == 0);
 def sha: type == "string" and test("^[a-f0-9]{64}$");
 def session: type == "string" and test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"; "i");
+def spotlight_phase($operation; $build):
+  .operation == $operation and .build == $build and (.bootSession | session) and
+  (.volumes | type == "array" and map(.mountPoint) == ["/", "/System/Volumes/Data", "/System/Volumes/Preboot"] and
+    all(.[]; (.volumeUUID | session) and (.device | test("^disk[0-9]+s[0-9]+(s[0-9]+)?$")) and
+      (.status == "Indexing disabled." or .status == "Indexing and searching disabled.")) and
+    (map(.volumeUUID) | unique | length == 3));
+def spotlight:
+  .target.build as $build | .spotlightConstruction as $built | .runtime.spotlightBoots as $boots |
+  ($built | spotlight_phase("disable"; $build)) and
+  ($boots | type == "array" and length == 2 and all(.[]; spotlight_phase("verify"; $build))) and
+  ($boots | map(.bootSession | ascii_downcase)) == (.runtime.securityBoots | map(.bootSession | ascii_downcase)) and
+  ([$built.bootSession, $boots[].bootSession] | map(ascii_downcase) | unique | length == 3) and
+  ($built.volumes[1].volumeUUID | ascii_downcase) == (.runtime.stoppedPrivacy.dataVolumeUUID | ascii_downcase) and
+  all($boots[]; (.volumes | map(.volumeUUID)) == ($built.volumes | map(.volumeUUID))) and
+  checked(["spotlight-1", "spotlight-2"]);
 def stock_security:
   .baseSecurityProfile == "stock-protections-no-screen-recording" and
   .constructionVMStarted == true and .runtime.securityProfile == .baseSecurityProfile and
@@ -41,5 +56,5 @@ checked(["health-boot-1", "health-boot-2", "original-requirements", "compile", "
  elif $variant != "vanilla" then checked(["base-tools", (if .runtime | has("authenticationVerified") then "accessibility-layout" else "tcc" end), "safari"])
  else true end) and
 (if $variant == "xcode" then checked(["runtime-startup","xcode-tools"]) and
-  (if stock_target then checked(["xcode-ddi","mobile-tools"]) and (.runtime.checks | any(.[]; startswith("simulator-")))
+  (if stock_target then (if .xcodeFlavor == "slim" then spotlight else true end) and checked(["xcode-ddi","mobile-tools"]) and (.runtime.checks | any(.[]; startswith("simulator-")))
    else checked(["xcode-gui"]) end) else true end)

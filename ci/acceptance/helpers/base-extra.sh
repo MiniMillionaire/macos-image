@@ -39,7 +39,7 @@ for volume in / /System/Volumes/Data /System/Volumes/Preboot; do
   deadline=$((SECONDS + 120))
   while true; do
     result=$(mdutil -s "$volume" 2>&1) || true
-    if [[ "$result" == *'Indexing disabled.'* ]]; then break; fi
+    if [[ "$result" == *'Indexing disabled.'* || "$result" == *'Indexing and searching disabled.'* ]]; then break; fi
     [[ "$result" == *'unknown indexing state'* || "$result" == *'Index is already changing state'* ]] || exit 1
     (( SECONDS < deadline )) || exit 1
     sleep 5

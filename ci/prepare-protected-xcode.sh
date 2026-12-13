@@ -23,8 +23,8 @@ mkdir -p "$job/share" "$job/readonly/ci" "$mount"
 cp "$root/ci/"{checkpoint-builder.sh,guest-xcode-slim.sh} "$job/readonly/ci/"
 cp "$(command -v miso)" "$job/readonly/miso"
 jq -e '.profile.system | select((.settings | has("gatekeeperEnabled") | not) and
-  .settings.securityDataUpdates == true)' "$xcode" > "$job/readonly/system-policy.json"
-cp "$job/readonly/system-policy.json" "$evidence/system-policy.json"
+  .settings.securityDataUpdates == true and .settings.spotlightIndexing == false)' "$xcode" > "$evidence/system-policy.json"
+jq 'del(.settings.spotlightIndexing)' "$evidence/system-policy.json" > "$job/readonly/system-policy.json"
 capacity=$(( $(stat -f %z "$parent/disk.img") + 17179869184 ))
 archive="$job/share/workspace.sparseimage"
 hdiutil create -size "${capacity}b" -fs APFS -type SPARSE -volname MISOSlimPolicy "$archive" > "$job/create.log"
@@ -36,7 +36,7 @@ carrier_detach
 /bin/bash "$root/ci/checkpoint-builder.sh" "$version" "$job" "$HOME/.local/share/macos-image/ci-fixtures/25G72" "$job/readonly" xcode-slim
 carrier_mount "$archive" readonly
 [[ "$volume_uuid" == "$expected_uuid" ]]
-jq -e --slurpfile policy "$evidence/system-policy.json" '
+jq -e --slurpfile policy "$job/readonly/system-policy.json" '
   .sourceUnchanged == true and .vmStarted == false and .policy.policy == $policy[0]
 ' "$job/share/system-policy-result.json" >/dev/null
 for file in config.json disk.img nvram.bin; do [[ -f "$mount/work/result/vm/$file" && ! -L "$mount/work/result/vm/$file" ]]; done

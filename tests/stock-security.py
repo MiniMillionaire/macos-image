@@ -8,6 +8,7 @@ import sqlite3
 import subprocess
 import tempfile
 import unittest
+import uuid
 from unittest.mock import patch
 import sys
 from pathlib import Path
@@ -25,6 +26,19 @@ def load(name, path):
 
 privacy = load("privacy", "ci/acceptance/stock-privacy.py")
 migration = load("migration", "ci/stock-policy-migration.py")
+
+
+spotlight_probe = load("spotlight_indexing", "scripts/guest/spotlight-indexing.py")
+
+
+class SpotlightTests(unittest.TestCase):
+    def test_requires_explicit_disabled_state_for_the_requested_mount(self):
+        path = "/System/Volumes/Data"
+        self.assertTrue(spotlight_probe.indexing_disabled(path, path + ":\n\tIndexing disabled.\n"))
+        self.assertTrue(spotlight_probe.indexing_disabled(path, path + ":\n\tIndexing and searching disabled.\n"))
+        for text in (path + ":\n\tError: unknown indexing state.\n", "/:\n\tIndexing disabled.\n",
+                     path + ":\n\tIndexing enabled.\n", path + ":\nError: -400\nIndexing disabled."):
+            self.assertFalse(spotlight_probe.indexing_disabled(path, text))
 
 
 class StockPolicyTest(unittest.TestCase):
@@ -175,6 +189,27 @@ class StockPolicyTest(unittest.TestCase):
             self.assertFalse(qualifies(record, "xcode"))
             record["parentReference"] = "ghcr.io/minimillionaire/macos-tahoe-base@sha256:" + "8" * 64
             self.assertTrue(qualifies(record, "xcode"))
+            record["xcodeFlavor"] = "slim"
+            self.assertFalse(qualifies(record, "xcode"))
+            record["runtime"]["checks"] += ["spotlight-1", "spotlight-2"]
+            uuids = [str(uuid.uuid4()) for _ in range(3)]
+            uuids[1] = record["runtime"]["stoppedPrivacy"]["dataVolumeUUID"].lower()
+            paths = ["/", "/System/Volumes/Data", "/System/Volumes/Preboot"]
+            volumes = [{"mountPoint": path, "device": f"disk2s{i+1}", "volumeUUID": uid,
+                        "status": "Indexing disabled."} for i, (path, uid) in enumerate(zip(paths, uuids))]
+            record["spotlightConstruction"] = {"operation": "disable", "build": build,
+                "bootSession": str(uuid.uuid4()), "volumes": volumes}
+            record["runtime"]["spotlightBoots"] = [{"operation": "verify", "build": build,
+                "bootSession": sess, "volumes": copy.deepcopy(volumes)} for sess in sessions]
+            self.assertTrue(qualifies(record, "xcode"))
+            for key, value in (("status", "Error: unknown indexing state."), ("volumeUUID", str(uuid.uuid4()))):
+                bad = copy.deepcopy(record)
+                bad["runtime"]["spotlightBoots"][1]["volumes"][1][key] = value
+                self.assertFalse(qualifies(bad, "xcode"))
+            bad = copy.deepcopy(record)
+            bad["runtime"]["spotlightBoots"][1]["bootSession"] = sessions[0]
+            self.assertFalse(qualifies(bad, "xcode"))
+
 
     def test_legacy_evidence_cannot_qualify_either_stock_target(self):
         for version, (build, _, _) in migration.TARGETS.items():

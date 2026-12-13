@@ -36,7 +36,9 @@ if [[ "$variant" != vanilla ]]; then
   fi
 fi
 require_control_intents=false
+booted_spotlight=false
 if [[ "$variant" == xcode && "$image_flavor" == slim ]]; then
+  if [[ "$security" != legacy ]]; then booted_spotlight=true; fi
   require_control_intents=$(jq -r --arg version "$expected_version" '
     ($version | split(".") | map(tonumber) | .[:2] >= [27,3]) or
     .configuration.profile.system.services["com.apple.siriactionsd"] == "unchanged"
@@ -124,8 +126,11 @@ system_policy() {
     printf '\n::group::Verify system policy (%s)\n' "$label"
     remote 'cat "/Library/Application Support/MISO/system-policy.json"' > "$log/system-policy-$label-receipt.json"
     if [[ "$policy_required" == true ]]; then
-      jq -e --slurpfile expected "$log/xcode-config.json" \
-        '.policy == $expected[0].configuration.profile.system' "$log/system-policy-$label-receipt.json" >/dev/null
+      jq -e --slurpfile expected "$log/xcode-config.json" --argjson bootedSpotlight "$booted_spotlight" '
+        $expected[0].configuration.profile.system as $policy |
+        if $bootedSpotlight then
+          $policy.settings.spotlightIndexing == false and .policy == ($policy | del(.settings.spotlightIndexing))
+        else .policy == $policy end' "$log/system-policy-$label-receipt.json" >/dev/null
     fi
     local binary=${MISO_SYSTEM_POLICY_BINARY:-$(command -v miso)}
     scp "${options[@]}" "$binary" "admin@$ip:/private/tmp/miso-policy-verifier" >> "$log/scp.log" 2>&1
@@ -208,6 +213,9 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
     remote_script "stock-trust-$boot" "$helpers/stock_trust.py"
     remote_script "stock-protections-$boot" "$helpers/stock-protections.sh"
     jq -e --arg session "$boot_session" '.bootSession == $session' "$log/stock-protections-$boot.log" >/dev/null
+    if [[ "$booted_spotlight" == true ]]; then
+      remote_script "spotlight-$boot" "$root/scripts/guest/spotlight-indexing.py" SPOTLIGHT_MODE=verify
+    fi
   fi
   system_policy "boot-$boot"
   if [[ "$require_control_intents" == true ]]; then

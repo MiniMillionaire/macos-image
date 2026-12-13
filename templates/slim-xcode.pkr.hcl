@@ -27,6 +27,11 @@ variable "xcode_platforms" {
   default = []
 }
 
+variable "spotlight_build" {
+  type    = string
+  default = ""
+}
+
 variable "guest_username" {
   type = string
 }
@@ -57,11 +62,14 @@ build {
     timeout = "2h"
     environment_vars = [
       "GUEST_USERNAME=${var.guest_username}",
+      "EXPECTED_BUILD=${var.spotlight_build}",
+      "SPOTLIGHT_MODE=${var.spotlight_build == "" ? "skip" : "disable"}",
       "XCODE_EXCLUDED_PLATFORMS=${join(",", var.xcode_excluded_platforms)}",
       "XCODE_PLATFORMS=${join(",", var.xcode_platforms)}",
       "XCODE_VERSION=${var.xcode_version}",
     ]
     scripts = [
+      "scripts/guest/spotlight-indexing.py",
       "scripts/guest/compress-xcode.sh",
       "scripts/guest/slim-xcode.sh",
       "scripts/guest/verify-xcode.sh",

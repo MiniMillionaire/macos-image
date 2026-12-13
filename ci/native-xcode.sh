@@ -94,8 +94,13 @@ packer validate "${args[@]}" templates/xcode.pkr.hcl > "$evidence/packer-validat
 if [[ "$XCODE_FLAVOR" == slim ]]; then
   args=(-var vm_name=candidate -var "xcode_version=$version" -var guest_username=admin -var guest_password=admin
     -var "xcode_platforms=$(jq -c .platforms "$xcode")" -var "xcode_excluded_platforms=$(jq -c '["iOS","watchOS","tvOS","visionOS"] - .platforms' "$xcode")")
+  if [[ "$stock" == true ]]; then args+=(-var "spotlight_build=$(jq -er .target.build "$configuration/profile.json")"); fi
   "$work/bin/image-artifact" run --timeout 7200 -- packer build -color=false "${args[@]}" templates/slim-xcode.pkr.hcl \
     > "$evidence/slim.log" 2>&1
+  if [[ "$stock" == true ]]; then
+    sed -n 's/^.*tart-cli[.]slim: SPOTLIGHT_RECEIPT=//p' "$evidence/slim.log" |
+      jq -se 'select(length == 1) | .[0] | select(.operation == "disable")' > "$evidence/spotlight-indexing.json"
+  fi
 fi
 /bin/bash "$root/ci/xcode-components.sh" "$TART_HOME/vms/candidate" "$xcode" "$requirements" "$work/native-components"
 cp -R "$work/native-components/evidence" "$evidence/native-components"
