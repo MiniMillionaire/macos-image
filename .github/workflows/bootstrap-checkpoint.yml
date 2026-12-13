@@ -15,6 +15,7 @@ permissions:
 
 concurrency:
   group: m5-image-acceptance
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -37,7 +38,6 @@ jobs:
       IMAGE_BOOTSTRAP_CHECKPOINT: 'true'
       IMAGE_STORAGE_DIRECTORY: ${{ vars.IMAGE_STORAGE_DIRECTORY }}
       BUILD_RUNNER_SELECTION: local
-      MISO_ROOT_COMMAND: ${{ vars.MISO_ROOT_COMMAND }}
       MISO_VERSION: 0.5.27
       MISO_TRANSFER_CONCURRENCY: ${{ vars.MISO_TRANSFER_CONCURRENCY || '8' }}
     steps:

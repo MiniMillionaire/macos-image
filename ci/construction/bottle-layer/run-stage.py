@@ -33,12 +33,14 @@ def return_output(path):
     privileged("/usr/sbin/chown", "-R", "-P", "-h", f"{os.getuid()}:{os.getgid()}", path)
 
 
-def copy_evidence(path, destination, expected, privileged_source):
+def copy_evidence(path, destination, expected, privileged_source, allow_privileged=True):
     require(not os.path.lexists(destination), "Existing handoff copy")
     try:
         with regular_input(path):
             pass
     except PermissionError:
+        if not allow_privileged:
+            raise
         require(path == privileged_source and path.name in {"journal.json", "manifest.json", "bootstrap-payload.json"},
                 "Privileged checkpoint reads require a fixed release artifact")
         for component in (path.parent, path):
@@ -56,20 +58,25 @@ def copy_evidence(path, destination, expected, privileged_source):
     return destination
 
 
-def system_state(bundle):
+def system_state(bundle, allow_privileged=True):
     files = [bundle/name for name in ("manifest.json","disk.img","aux.bin","machine-identifier.bin","hardware-model.bin")]
     try:
-        return [[v.st_dev, v.st_ino, v.st_size, v.st_mtime_ns, v.st_ctime_ns] for v in (p.lstat() for p in files)]
+        rows = [[v.st_dev, v.st_ino, v.st_size, v.st_mtime_ns, v.st_ctime_ns] for v in (p.lstat() for p in files)]
+        return rows if allow_privileged else [row[1:] for row in rows]
     except PermissionError:
+        if not allow_privileged:
+            raise
         return privileged("/usr/bin/stat", "-f", "%d %i %z %.9Fm %.9Fc", *files, stdout=subprocess.PIPE).stdout.decode().splitlines()
 
 
-def export_disk(miso, bundle, snapshot, expected_manifest):
+def export_disk(miso, bundle, snapshot, expected_manifest, allow_privileged=True):
     receipt_file = snapshot.parent / (snapshot.name + "-export.json")
     require(not os.path.lexists(snapshot), "Existing export workspace")
     with receipt_file.open("xb") as stream:
-        privileged(miso, "bundle", "export-tart", bundle, "--output", snapshot, stdout=stream)
-    return_output(snapshot)
+        execute = privileged if allow_privileged else command
+        execute(miso, "bundle", "export-tart", bundle, "--output", snapshot, stdout=stream)
+    if allow_privileged:
+        return_output(snapshot)
     export = load(receipt_file)
     require(not export["vmStarted"] and export["sourceManifest"]["sha256"] == expected_manifest, "Tart export has wrong parent")
     records = {entry["path"]:entry for entry in export["files"]}
@@ -147,17 +154,17 @@ def receipt(work, control, evidence, policy, target, roots, boot, data_id):
     return path
 
 
-def checkpoint_inputs(args, handoff):
+def checkpoint_inputs(args, handoff, allow_privileged=True):
     standalone = [args.source_02, args.source_02_sha256, args.bootstrap_inventory, args.bootstrap_inventory_sha256]
     if args.bootstrap_journal is None:
         require(all(standalone) and args.bootstrap_journal_sha256 is None, "Provide the pinned 02 bundle and inventory, or the signed-off checkpoint journal")
-        copy_evidence(args.source_02/"manifest.json", handoff/"manifest.json", args.source_02_sha256, args.source_02/"manifest.json")
+        copy_evidence(args.source_02/"manifest.json", handoff/"manifest.json", args.source_02_sha256, args.source_02/"manifest.json", allow_privileged)
         args.bootstrap_inventory = copy_evidence(args.bootstrap_inventory, handoff/"bootstrap-payload.json", args.bootstrap_inventory_sha256,
-                                                 args.source_02.parent/"bootstrap-payload.json")
+                                                 args.source_02.parent/"bootstrap-payload.json", allow_privileged)
         return
     require(args.bootstrap_journal_sha256 and not any(standalone), "Supply one authenticated bootstrap input form")
     saved_journal = copy_evidence(args.bootstrap_journal, handoff/"journal.json", args.bootstrap_journal_sha256,
-                                  args.bootstrap_journal.parent/"journal.json")
+                                  args.bootstrap_journal.parent/"journal.json", allow_privileged)
     journal = checked_json(saved_journal, args.bootstrap_journal_sha256)
     result = journal["result"]
     recipe = checked_json(args.recipe, args.recipe_sha256)
@@ -171,7 +178,7 @@ def checkpoint_inputs(args, handoff):
     require(len(records) == len(evidence), "Duplicate bootstrap evidence")
     root = args.bootstrap_journal.parent
     for path in ("02-bootstrap/bundle/manifest.json","02-bootstrap/bootstrap-payload.json"):
-        copied = copy_evidence(root/path, handoff/Path(path).name, records[path]["sha256"], root/path)
+        copied = copy_evidence(root/path, handoff/Path(path).name, records[path]["sha256"], root/path, allow_privileged)
         require(copied.stat().st_size == records[path]["bytes"], "Bootstrap checkpoint artifact size differs")
     args.source_02 = root/result["bundle"]
     args.source_02_sha256 = records["02-bootstrap/bundle/manifest.json"]["sha256"]
@@ -179,7 +186,8 @@ def checkpoint_inputs(args, handoff):
     args.bootstrap_inventory_sha256 = records["02-bootstrap/bootstrap-payload.json"]["sha256"]
 
 
-def run(args):
+def run(args, guest_import=None):
+    host_privileged = guest_import is None
     require(os.getuid() != 0, "Run Tart as the logged-in build user")
     require(":" not in str(args.output) and all(ord(c) >= 32 for c in str(args.output)), "Invalid Tart share directory")
     require(file_hash(args.miso) == args.miso_sha256 and file_hash(args.ssh_pin_helper) == args.ssh_pin_helper_sha256,
@@ -197,18 +205,18 @@ def run(args):
     work = args.output
     handoff = work/"handoff"
     handoff.mkdir()
-    checkpoint_inputs(args, handoff)
+    checkpoint_inputs(args, handoff, host_privileged)
     shared = work/"shared"
     recipe, selection, resolution, bottles, formula_args = prepare(args, shared, args.input_root or args.recipe.parent, work)
     roots = (shared/"roots").read_text().splitlines()
-    source_state = system_state(args.source_02)
+    source_state = system_state(args.source_02, host_privileged)
     key_source = importlib.util.spec_from_file_location("miso_ci_bootstrap_pin", args.ssh_pin_helper)
     key_helper = importlib.util.module_from_spec(key_source)
     key_source.loader.exec_module(key_helper)
     env = dict(os.environ, TART_HOME=str(work/"tart"), TART_NO_AUTO_PRUNE="1")
     tart = shutil.which("tart")
     require(tart, "Tart is required on the Apple Silicon runner")
-    factory_source, disk_sha = export_disk(args.miso, args.source_02, work/"bootstrap-export", args.source_02_sha256)
+    factory_source, disk_sha = export_disk(args.miso, args.source_02, work/"bootstrap-export", args.source_02_sha256, host_privileged)
     policy = create_policy(args, work, shared, recipe, selection, disk_sha)
     policy_path = work/"policy.json"
     save(policy_path, policy)
@@ -223,7 +231,7 @@ def run(args):
     require(before_uuid == data_id, "Unexpected factory Data volume")
     save(control/"bottle-result.json", installed)
     save(control/"runtime.json", runtime)
-    require(system_state(args.source_02) == source_state, "Immutable 02 parent changed")
+    require(system_state(args.source_02, host_privileged) == source_state, "Immutable 02 parent changed")
     with readonly_data(factory_disk, work, key_helper, expected_uuid=data_id) as (mount, _):
         native_snapshot(mount, control, "after")
         source_receipt = receipt(work, control, evidence, policy, recipe["target"], roots, boot_id, data_id)
@@ -245,25 +253,33 @@ def run(args):
         return factory_stage
     stage = work/"03-bottles"
     require(not os.path.lexists(stage), "Existing 03 destination")
-    with (work/"03-receipt.json").open("xb") as stream:
-        privileged(args.miso, "base", "bottles", "install", "--source", args.source_02, "--resolution", resolution.parent,
-                "--bottles", bottles, *formula_args, "--post-install", "--software-layer", layer,
-                "--software-layer-sha256", layer_sha, "--software-layer-recipe", args.recipe, "--output", stage, stdout=stream)
-    return_output(stage)
+    if guest_import is None:
+        with (work/"03-receipt.json").open("xb") as stream:
+            privileged(args.miso, "base", "bottles", "install", "--source", args.source_02, "--resolution", resolution.parent,
+                    "--bottles", bottles, *formula_args, "--post-install", "--software-layer", layer,
+                    "--software-layer-sha256", layer_sha, "--software-layer-recipe", args.recipe, "--output", stage, stdout=stream)
+        return_output(stage)
+    else:
+        guest_import(factory_stage)
     stage_receipt = load(work/"03-receipt.json")
     journal = load(stage/"journal.json")
+    if guest_import is not None:
+        bound = stage_receipt["details"]["softwareFactory"]
+        require(bound["manifestSHA256"] == layer_sha and bound["recipeSHA256"] == args.recipe_sha256 and
+                bound["selectionSHA256"] == policy["pins"]["selection"] and bound["sourceReceiptSHA256"] == source_sha and
+                stage_receipt["details"]["detachedPayloadVerified"] is True, "Guest imported a different software layer")
     require(journal["operation"] == "base-bottles" and journal["status"] == "complete" and journal["result"] == stage_receipt and
             stage_receipt["target"] == recipe["target"] and stage_receipt["sourceManifest"]["sha256"] == args.source_02_sha256 and
             stage_receipt["originalsUnchanged"] is True and stage_receipt["vmStarted"] is False and
             stage_receipt["baseComplete"] is False and stage_receipt["runtimeVerified"] is False, "Incomplete stopped 03 operation")
     target = stage/"bundle"
-    target_state = system_state(target)
-    cold_source, cold_disk_sha = export_disk(args.miso, target, work/"03-export", file_hash(target/"manifest.json"))
+    target_state = system_state(target, host_privileged)
+    cold_source, cold_disk_sha = export_disk(args.miso, target, work/"03-export", file_hash(target/"manifest.json"), host_privileged)
     cold_disk = private_vm(env, tart, cold_source, "cold")
     cold_evidence = work/"cold-evidence"
     boot_stage(tart, env, "cold", cold_disk, args.ssh_pin_helper, shared, cold_evidence, "cold")
     _, _, cold_boot, cold_data = guest_evidence(cold_evidence, selection, policy, False)
-    require(cold_data == data_id and cold_boot != boot_id and target_state == system_state(target) and source_state == system_state(args.source_02),
+    require(cold_data == data_id and cold_boot != boot_id and target_state == system_state(target, host_privileged) and source_state == system_state(args.source_02, host_privileged),
             "Cold run reused the factory or modified an immutable image")
     status = {"stage":"base-bottles","target":recipe["target"],"status":"complete","vmStartedDuringImport":False,
               "source02ManifestSHA256":args.source_02_sha256,"layerManifestSHA256":layer_sha,"factoryBootSession":boot_id,

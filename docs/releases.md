@@ -31,18 +31,24 @@ For the 26.6 and 26.6.1 Vanilla parents, **Prepare stopped Base bootstrap** on
 `main` builds stages 01 (static) and 02 (Homebrew bootstrap) with MISO 0.5.27.
 The profile's checked-in Vanilla acceptance receipt pins the construction run
 and published OCI digest. The job uses the same parent importer, policy
-inspection and Base recipe generation as the release workflow. A complete
+inspection and Base recipe generation as the release workflow. A disposable
+clone of the enrolled `ci-fixtures/25G72` builder performs privileged disk
+operations inside the guest. The self-hosted runner uses its normal login
+account. The target remains stopped. A complete
 `base prepare` result in `base-software/<build>` under the image cache is
 replayed offline. MISO verifies the target, configuration and input receipts
-before use.
+before use. A matching retained parent and sealed carrier allow a COW build
+using twice the parent receipt's shrink reserve for scratch space. A fresh
+import uses the regular offline build space requirement.
 
 The `bootstrap-<profile>-<run>-<attempt>` artifact contains `checkpoint.json`.
 Its `workspace` is relative to the runner's macos-image storage directory
-(default `~/.local/share/macos-image`). That private workspace retains the
-accepted Vanilla, software inputs, `recipe.json` and the stopped `base`
-checkpoint. Pass the recorded journal and recipe paths and SHA-256 values to
-`ci/construction/bottle-layer/run-stage.py` on the same runner. Each attempt
-has its own workspace. Retire it after dependent stages finish.
+(default `~/.local/share/macos-image`). The private APFS image at
+`<workspace>/<carrier.path>` retains the accepted Vanilla, prepared software,
+recipe and stopped checkpoint. The receipt pins the APFS volume UUID and the
+recipe and journal inside `<carrier.work>`. Read the original with a read-only
+mount, or clone it before resuming preparation. Retire the private image after
+dependent stages finish.
 
 The job performs construction, mandatory logical disk shrinking, two cold boots,
 functional acceptance, publication, eligible stable aliases, and payload cleanup.

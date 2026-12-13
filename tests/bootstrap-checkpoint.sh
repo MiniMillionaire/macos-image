@@ -82,7 +82,7 @@ esac
 MISO
 chmod 755 "$miso"
 export WORK="$work" TARGET="$target" FUNCTIONS="$fixture/record.sh"
-sed -n '/^record() {/,/^}/p' "$project/ci/offline-image.sh" > "$FUNCTIONS"
+sed -n '/^record() {/,/^}/p' "$project/ci/base-recipe.sh" > "$FUNCTIONS"
 source "$FUNCTIONS"
 source "$project/ci/offline-profile.sh"
 source "$project/ci/bootstrap-checkpoint.sh"
@@ -119,14 +119,41 @@ software() {
 }
 base_recipe() { echo recipe >> "$fixture/stages"; jq -n --argjson target "$target" '{target:$target}' > "$work/recipe.json"; }
 require_detached() { echo detached >> "$fixture/stages"; }
+if [[ "$FAILURE" == success ]]; then
+  checkpoint_parent "$config/acceptance-vanilla.json"
+  [[ $(checkpoint_space_kib) == 93323264 ]]
+  digest=${PARENT_DIGEST#sha256:}
+  carrier="$IMAGE_CACHE_ROOT/bootstrap-carriers/$digest"
+  parent="$IMAGE_CACHE_ROOT/offline-parents/sha256-$digest-0"
+  mkdir -p "$carrier" "$parent/bundle" "$IMAGE_CACHE_ROOT/base-software/$os_build"
+  touch "$carrier/workspace.sparseimage" "$parent/bundle/disk.img" "$parent/bundle/manifest.json" "$IMAGE_CACHE_ROOT/base-software/$os_build/preparation.json"
+  jq '{reference}' "$config/acceptance-vanilla.json" > "$parent/identity.json"
+  jq --arg state "$(stat -f '%i %z %b %.9Fm %.9Fc' "$carrier/workspace.sparseimage")" \
+    --arg manifest "$(shasum -a 256 "$parent/bundle/manifest.json" | awk '{print $1}')" \
+    '{reference,state:$state,importedManifestSHA256:$manifest}' "$parent/identity.json" > "$carrier/identity.json"
+  [[ $(checkpoint_space_kib) == 16777216 ]]
+  echo changed > "$carrier/workspace.sparseimage"
+  [[ $(checkpoint_space_kib) == 93323264 ]]
+  rm -r "$IMAGE_CACHE_ROOT"
+fi
 if [[ "$os_build" == 25G76 ]]; then
   mkdir -p "$IMAGE_CACHE_ROOT/base-software/$os_build"
   touch "$IMAGE_CACHE_ROOT/base-software/$os_build/preparation.json"
 fi
+checkpoint_with_builder() {
+  policy
+  base_recipe
+  privileged "$miso" base build --source "$work/vanilla" --recipe "$work/recipe.json" \
+    --inputs "$work" --output "$work/base" --through-bootstrap
+  checkpoint_handoff "$1" "877C903F-EF1E-428A-A63B-5A0D680AACDF"
+  require_detached
+  mv "$evidence/checkpoint.pending.json" "$evidence/checkpoint.json"
+  cp "$evidence/checkpoint.json" "$work/checkpoint.json"
+}
 bootstrap_checkpoint
-[[ $(paste -sd ',' "$fixture/stages") == prepare,import,policy,software,recipe,detached ]]
+[[ $(paste -sd ',' "$fixture/stages") == prepare,import,software,policy,recipe,detached ]]
 cmp "$work/checkpoint.json" "$evidence/checkpoint.json"
 jq -e --argjson target "$target" --arg digest "$PARENT_DIGEST" --argjson journal "$(record base/journal.json)" \
-  '.target == $target and .workspace == "runs/456-1/build" and .journal == $journal and
+  '.target == $target and .workspace == "runs/456-1/build" and .journal == $journal and .carrier.work == "work" and .carrier.path == "builder/share/workspace.sparseimage" and
    (.parent.reference | endswith("@" + $digest)) and .baseComplete == false and .vmStarted == false' \
   "$work/checkpoint.json" >/dev/null

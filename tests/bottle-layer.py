@@ -1,4 +1,5 @@
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import importlib.util
 import json
@@ -11,12 +12,15 @@ import sys
 import tarfile
 import io
 import tempfile
+import threading
 import unittest
+import zipfile
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci/construction/bottle-layer"))
 
 import package_layer
+import carrier_stage
 from create import publish_directory
 from approve_source import Rejected, check_exclusions, checked_json, plan
 from software_volume import Volume
@@ -183,6 +187,174 @@ class FactoryHandoff(unittest.TestCase):
 
 
 @unittest.skipUnless(sys.platform == "darwin", "requires macOS bsdtar")
+class AcceptedWorkflowCheckpoint(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        entry = Path(__file__).resolve().parents[1] / "ci/construction/bottle-layer/consume-checkpoint.py"
+        spec = importlib.util.spec_from_file_location("consume_bottle_checkpoint", entry)
+        cls.consumer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.consumer)
+
+    def setUp(self):
+        c = self.consumer
+        self.run = {"id":72, "run_attempt":2, "head_sha":"a"*40, "repository":{"full_name":c.REPOSITORY},
+                    "head_repository":{"full_name":c.REPOSITORY}, "path":c.WORKFLOW, "head_branch":"main",
+                    "event":"workflow_dispatch", "status":"completed", "conclusion":"success",
+                    "actor":{"login":"cocoa-xu"}, "triggering_actor":{"login":"cocoa-xu"}}
+        self.acceptance = (c.ROOT / "config/miso/26.6/acceptance-vanilla.json").read_bytes()
+        parent = json.loads(self.acceptance)
+        self.receipt = {"schemaVersion":1, "stage":"base-bootstrap", "target":{"version":"26.6","build":"25G72"},
+                        "run":"72-2", "workspace":"runs/72-2/build", "revision":"a"*40, "misoVersion":"0.5.27",
+                        "vmStarted":False, "runtimeVerified":False, "baseComplete":False,
+                        "parentAcceptanceSHA256":hashlib.sha256(self.acceptance).hexdigest(),
+                        "parent":{k:parent[k] for k in ("reference","acceptanceRun","buildCandidate","acceptanceAttempt")},
+                        "journal":{"path":"base/journal.json","bytes":100,"sha256":"b"*64},
+                        "recipe":{"path":"recipe.json","bytes":100,"sha256":"c"*64},
+                        "carrier":{"path":"builder/share/workspace.sparseimage","work":"work",
+                                   "volumeUUID":"315baf95-b1b8-40c4-8cc4-b07020393c1e"}}
+
+    def test_trusted_attempt_and_accepted_parent(self):
+        c = self.consumer
+        c.check_run(self.run, 72, 2, "cocoa-xu")
+        c.check_handoff(self.receipt, self.run, "26.6", self.acceptance)
+        for fields in ({"path":"other.yml"}, {"head_branch":"fork"}, {"run_attempt":1}, {"event":"pull_request"},
+                       {"conclusion":"failure"}, {"triggering_actor":{"login":"other"}}):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                c.check_run(dict(self.run, **fields), 72, 2, "cocoa-xu")
+        for fields in ({"run":"72-1"}, {"workspace":"../another"}, {"parentAcceptanceSHA256":"0"*64},
+                       {"journal":dict(self.receipt["journal"], path="../outside")}, {"revision":"f"*40},
+                       {"target":{"version":"26.6.1","build":"25G76"}}, {"misoVersion":"0.5.26"},
+                       {"carrier":dict(self.receipt["carrier"], path="../../other.sparseimage")},
+                       {"carrier":dict(self.receipt["carrier"], volumeUUID="invalid")}):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                c.check_handoff(dict(self.receipt, **fields), self.run, "26.6", self.acceptance)
+
+    def test_mounted_parent_matches_published_receipt_and_journal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work/"vanilla").mkdir()
+            (work/"base").mkdir()
+            manifest = work/"vanilla/manifest.json"
+            manifest.write_text(json.dumps({"target":self.receipt["target"],"published_disk":{"reference":self.receipt["parent"]["reference"]}}))
+            record = {"path":"manifest.json","bytes":manifest.stat().st_size,"sha256":self.consumer.file_hash(manifest)}
+            journal = work/"base/journal.json"
+            journal.write_text(json.dumps({"result":{"checkpoint":{"vanilla":record}}}))
+            checkpoint = dict(self.receipt, importedVanilla=record, journal={"sha256":self.consumer.file_hash(journal)})
+            carrier_stage.check_parent(work, checkpoint)
+            with self.assertRaisesRegex(ValueError,"published parent"):
+                carrier_stage.check_parent(work, dict(checkpoint, parent={"reference":"other"}))
+
+    def test_concurrent_delivery_and_recovery_reuse_verified_work(self):
+        c = self.consumer
+        source_bytes = json.dumps(self.receipt).encode()
+        binding = {"bootstrapCheckpointSHA256":hashlib.sha256(source_bytes).hexdigest(), "bootstrapArtifactID":55}
+        with tempfile.TemporaryDirectory() as tmp:
+            slot = Path(tmp).resolve()/"bottles"
+            started, release = threading.Event(), threading.Event()
+            calls = []
+            def build(job):
+                calls.append(job.name)
+                started.set()
+                self.assertTrue(release.wait(5))
+                (job/"bootstrap-checkpoint.json").write_bytes(source_bytes)
+                (job/"share").mkdir()
+                image = job/"share/workspace.sparseimage"
+                image.write_bytes(b"fixture-carrier")
+                (job/"verify-runtime.json").write_text('{"fixture":"cold"}')
+                (job/"stopped.json").write_text('{"Running":false}')
+                result = {"target":self.receipt["target"], "stage":"base-bottles", "status":"complete", "baseComplete":False,
+                          "factoryBootSession":"factory", "coldBootSession":"cold",
+                          "runtimeReceiptSHA256":c.file_hash(job/"verify-runtime.json")}
+                (job/"stage-result.json").write_text(json.dumps(result))
+                (job/"verified-carrier.json").write_text(json.dumps({"carrierStamp":list(c.stamp(image)[1:]),
+                                                          "stageResultSHA256":c.file_hash(job/"stage-result.json")}))
+            def run(request):
+                c.continue_once(slot, request, False, self.receipt, binding, build)
+            with ThreadPoolExecutor(2) as pool:
+                first = pool.submit(run,"100-1")
+                self.assertTrue(started.wait(5))
+                duplicate = pool.submit(run,"101-1")
+                release.set()
+                first.result(); duplicate.result()
+            self.assertEqual(calls, ["100-1"])
+            marker = slot/"bottle-checkpoint.json"
+            saved = marker.read_bytes()
+            marker.unlink()
+            run("102-1")
+            self.assertEqual(marker.read_bytes(), saved)
+            self.assertEqual(calls, ["100-1"])
+            (slot/"100-1/share/workspace.sparseimage").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError,"changed"):
+                run("103-1")
+            self.assertEqual(calls, ["100-1"])
+
+    def test_manual_retry_owns_a_separate_workspace(self):
+        c = self.consumer
+        with tempfile.TemporaryDirectory() as tmp:
+            slot = Path(tmp).resolve()/"bottles"
+            def failed(job):
+                (job/"failure.txt").write_text("fixture failure")
+                raise RuntimeError("unfinished fixture")
+            with self.assertRaises(RuntimeError):
+                c.continue_once(slot, "10-1", False, self.receipt, {}, failed)
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                c.continue_once(slot, "11-1", False, self.receipt, {}, failed)
+            self.assertFalse((slot/"11-1").exists())
+            with self.assertRaises(RuntimeError):
+                c.continue_once(slot, "12-1", True, self.receipt, {}, failed)
+            self.assertTrue((slot/"10-1/failure.txt").is_file())
+            self.assertTrue((slot/"12-1/failure.txt").is_file())
+
+    def test_guest_import_never_escalates_host_file_access(self):
+        entry = self.consumer.HERE / "run-stage.py"
+        spec = importlib.util.spec_from_file_location("unprivileged_bottle_stage", entry)
+        stage = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(stage)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "manifest.json"
+            source.write_text("original")
+            with mock.patch.object(stage, "regular_input", side_effect=PermissionError), \
+                 mock.patch.object(stage, "privileged", side_effect=AssertionError("host root called")):
+                with self.assertRaises(PermissionError):
+                    stage.copy_evidence(source, root/"out", "0"*64, source, allow_privileged=False)
+            fake = {"vmStarted":False,"sourceManifest":{"sha256":"1"*64},
+                    "files":[{"path":p,"sha256":"2"*64} for p in ("config.json","disk.img","nvram.bin")]}
+            def export(*argv, stdout):
+                stdout.write(json.dumps(fake).encode())
+            with mock.patch.object(stage, "command", side_effect=export), \
+                 mock.patch.object(stage, "privileged", side_effect=AssertionError("host root called")):
+                vm, sha = stage.export_disk("miso", root, root/"export", "1"*64, allow_privileged=False)
+                self.assertEqual((vm,sha),(root/"export/vm","2"*64))
+
+    def test_exact_remote_archive(self):
+        c = self.consumer
+        data = json.dumps(self.receipt).encode()
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("checkpoint.json", data)
+        packed = buffer.getvalue()
+        item = {"id":33, "name":"bootstrap-26.6-72-2", "expired":False, "size_in_bytes":len(packed),
+                "digest":"sha256:"+hashlib.sha256(packed).hexdigest(), "workflow_run":{"id":72,"head_sha":"a"*40}}
+        for fields in ({}, {"expired":True}, {"digest":"sha256:"+"b"*64}, {"workflow_run":{"id":71,"head_sha":"a"*40}}):
+            listing = json.dumps({"total_count":1, "artifacts":[dict(item, **fields)]}).encode()
+            with self.subTest(fields=fields), mock.patch.object(c, "api", side_effect=[listing, packed]):
+                if fields:
+                    with self.assertRaises(ValueError):
+                        c.checkpoint_bytes(self.run, "26.6")
+                else:
+                    self.assertEqual(c.checkpoint_bytes(self.run, "26.6"), (data, 33, "26.6"))
+
+        listing = json.dumps({"total_count":1, "artifacts":[item]}).encode()
+        empty = b'{"total_count":0,"artifacts":[]}'
+        with mock.patch.object(c, "api", side_effect=[listing,empty,packed]):
+            self.assertEqual(c.checkpoint_bytes(self.run, "auto"), (data,33,"26.6"))
+        second = dict(item, name="bootstrap-26.6.1-72-2")
+        with mock.patch.object(c, "api", side_effect=[listing,json.dumps({"total_count":1,"artifacts":[second]}).encode()]):
+            with self.assertRaisesRegex(ValueError, "unique"):
+                c.checkpoint_bytes(self.run, "auto")
+
+
 class LayerArchive(unittest.TestCase):
     def test_publish_leaves_another_job_output_intact(self):
         with tempfile.TemporaryDirectory() as temporary:

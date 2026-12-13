@@ -1,0 +1,93 @@
+name: Verify stopped Base bottles
+
+on:
+  workflow_run:
+    workflows: [Prepare stopped Base bootstrap]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      macos_version:
+        description: Accepted Vanilla profile
+        required: true
+        type: choice
+        options: ['26.6', '26.6.1']
+      bootstrap_run:
+        description: Successful bootstrap workflow run ID
+        required: true
+        type: string
+      bootstrap_attempt:
+        description: Successful bootstrap attempt
+        required: true
+        default: '1'
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  bottles:
+    if: >-
+      github.repository == 'MiniMillionaire/macos-image' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+      github.triggering_actor == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.path == '.github/workflows/bootstrap-checkpoint.yml' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.status == 'completed' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.actor.login == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+        github.event.workflow_run.triggering_actor.login == (vars.TRUSTED_ACTOR || 'cocoa-xu')))
+    concurrency:
+      group: m5-image-acceptance
+      queue: max
+      cancel-in-progress: false
+    runs-on: [self-hosted, macOS, ARM64, macos-image-secondary]
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: cocoa-xu/miso
+          ref: d6ad9b9ac74acc97d85a64e8639a078721c2a185
+          path: miso-source
+          persist-credentials: false
+      - uses: cocoa-xu/miso@d6ad9b9ac74acc97d85a64e8639a078721c2a185
+        with:
+          version: 0.5.27
+      - name: Import the factory layer and cold-boot its stopped target
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ github.event.workflow_run.id || inputs.bootstrap_run }}
+          SOURCE_ATTEMPT: ${{ github.event.workflow_run.run_attempt || inputs.bootstrap_attempt }}
+          IMAGE_PROFILE: ${{ inputs.macos_version || 'auto' }}
+          TRUSTED_ACTOR: ${{ vars.TRUSTED_ACTOR || 'cocoa-xu' }}
+          IMAGE_STORAGE_DIRECTORY: ${{ vars.IMAGE_STORAGE_DIRECTORY }}
+          IMAGE_BOOTSTRAP_CHECKPOINT: 'true'
+        run: |
+          set -euo pipefail
+          source ci/image-storage.sh
+          image_storage_paths
+          runs=$(dirname "$(dirname "$IMAGE_BUILD_WORKSPACE")")
+          [[ "$SOURCE_RUN" =~ ^[1-9][0-9]*$ && "$SOURCE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          set -- python3 -B ci/construction/bottle-layer/consume-checkpoint.py \
+            --profile "$IMAGE_PROFILE" --run "$SOURCE_RUN" --attempt "$SOURCE_ATTEMPT" \
+            --runs-directory "$runs" --miso "$(command -v miso)" \
+            --ssh-pin-helper "$GITHUB_WORKSPACE/miso-source/Scripts/ci-bootstrap-pin.py" --request "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then set -- "$@" --replay-incomplete; fi
+          "$@"
+          printf 'receipt=%s\n' "$runs/$SOURCE_RUN-$SOURCE_ATTEMPT/bottles/bottle-checkpoint.json" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bottles-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.verify.outputs.receipt }}
+          if-no-files-found: error
+          retention-days: 30
