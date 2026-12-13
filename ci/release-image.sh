@@ -30,13 +30,18 @@ fi
 export LOCAL_PUBLICATION="release-$GITHUB_RUN_ID"
 method=$(jq -er 'if .ipsw then "offline" elif .updateProfile then "update" else error("No automated construction route") end' "$profile")
 export PARENT_RUN=${PARENT_RUN:-}
+export PARENT_DIGEST=${PARENT_DIGEST:-}
+if [[ -n "$PARENT_DIGEST" ]]; then
+  [[ -n "$PARENT_RUN" && "$PARENT_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
+fi
 if [[ -n "$PARENT_RUN" ]]; then
   [[ "$method" == offline && "$TARGET_VARIANT" != vanilla && "$PARENT_RUN" =~ ^[0-9]+$ ]] || exit 1
 fi
 recipe=$(jq -nc --arg revision "$GITHUB_SHA" --arg profile "$IMAGE_PROFILE" \
   --arg variant "$TARGET_VARIANT" --arg xcode "${XCODE_VERSION:-}" --arg flavor "${XCODE_FLAVOR:-full}" \
   --arg miso "$MISO_VERSION" --arg parent "$PARENT_RUN" --argjson publish "${RELEASE_PUBLISH:-true}" \
-  '{revision:$revision,profile:$profile,variant:$variant,xcode:$xcode,flavor:$flavor,miso:$miso,parent:$parent,publish:$publish}')
+  '{revision:$revision,profile:$profile,variant:$variant,xcode:$xcode,flavor:$flavor,miso:$miso,parent:$parent,publish:$publish}
+   + (if env.PARENT_DIGEST == "" then {} else {parentDigest:env.PARENT_DIGEST} end)')
 if [[ -e "$state/recipe.json" ]]; then
   [[ ! -L "$state/recipe.json" && $(jq -c . "$state/recipe.json") == "$recipe" ]] || exit 1
 else

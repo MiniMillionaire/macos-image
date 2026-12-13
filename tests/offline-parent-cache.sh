@@ -122,7 +122,13 @@ finish_build() {
   export_image
   [[ ! -e "$work/xcode-inputs" && ! -e "$work/xcode" && -d "$images/xcode" ]] || exit 1
 }
+PARENT_DIGEST=sha256:$(printf '%064d' 1)
+if new_job; then exit 1; fi
+[[ ! -e "$fixture/transfers" && ! -e "$fixture/imports" ]] || exit 1
+rm -r "$RUNNER_TEMP"
+PARENT_DIGEST=sha256:$digest
 new_job
+unset PARENT_DIGEST
 disk="$work/base/11-cleanup/bundle/disk.img"
 inode=$(stat -f %i "$disk")
 finish_build

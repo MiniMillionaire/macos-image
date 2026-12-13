@@ -26,6 +26,10 @@ on:
         description: Existing offline parent build run (IPSW profiles only, optional)
         type: string
         default: ''
+      parent_digest:
+        description: Expected OCI manifest digest from parent acceptance (optional)
+        type: string
+        default: ''
       publish:
         description: Publish after successful acceptance
         type: boolean
@@ -65,6 +69,7 @@ jobs:
       XCODE_VERSION: ${{ inputs.xcode_version }}
       XCODE_FLAVOR: ${{ inputs.xcode_flavor }}
       PARENT_RUN: ${{ inputs.parent_run_id }}
+      PARENT_DIGEST: ${{ inputs.parent_digest }}
       MISO_VERSION: 0.5.25
       MISO_TRANSFER_CONCURRENCY: ${{ vars.MISO_TRANSFER_CONCURRENCY || '8' }}
       MISO_ROOT_COMMAND: ${{ vars.MISO_ROOT_COMMAND }}

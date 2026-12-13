@@ -9,7 +9,7 @@ export FIXTURE="$fixture" HOME="$fixture/home" RUNNER_TEMP="$fixture/temp" PATH=
 export IMAGE_PROFILE=test TARGET_VARIANT=base XCODE_FLAVOR=full XCODE_VERSION=''
 export GITHUB_RUN_ID=123 GITHUB_RUN_ATTEMPT=1 GITHUB_SHA=revision-one MISO_VERSION=0.5.20
 export GITHUB_STEP_SUMMARY="$fixture/summary" MISO_ROOT_COMMAND="$fixture/bin/privileged" RELEASE_PUBLISH=true
-unset IMAGE_STORAGE_DIRECTORY PARENT_RUN GITHUB_ENV
+unset IMAGE_STORAGE_DIRECTORY PARENT_RUN PARENT_DIGEST GITHUB_ENV
 printf '%s\n' '{"target":{"version":"27.2.1","build":"26B131"},"ipsw":"fixture","repository":"ghcr.io/minimillionaire/test"}' > "$fixture/config/miso/test/profile.json"
 cat > "$fixture/ci/offline-image.sh" <<'SCRIPT'
 #!/bin/bash
@@ -185,9 +185,20 @@ release build
 export PARENT_RUN=322
 reject build
 export GITHUB_RUN_ID=790 TARGET_VARIANT=base PARENT_RUN=321
+export PARENT_DIGEST=sha256:$(printf '%064d' 1)
 : > "$fixture/operations"
 release build
 [[ $(cat "$fixture/operations") == $'vanilla prepare\nbase import\nbase policy\nbase software\nbase base\nbase export' ]] || exit 1
+export PARENT_DIGEST=sha256:$(printf '%064d' 2)
+reject build
+unset PARENT_DIGEST
+reject build
+export GITHUB_RUN_ID=792 PARENT_DIGEST=invalid
+reject build
+export PARENT_RUN='' PARENT_DIGEST=sha256:$(printf '%064d' 1)
+reject build
+unset PARENT_DIGEST
+export PARENT_RUN=321
 export GITHUB_RUN_ID=791 TARGET_VARIANT=vanilla
 reject build
 printf 'PASS: failures stop, completed stages resume, changed inputs reject, active disks survive cleanup, pinned parents skip redundant construction, and RC publication stays prerelease.\n'

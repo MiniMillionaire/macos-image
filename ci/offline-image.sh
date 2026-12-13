@@ -277,6 +277,10 @@ import_parent() {
       .componentInstallation.sourceUnchanged == true and .componentInstallation.method == "xcodebuild"))' \
     "$parent/publication.json" >/dev/null
   reference=$(jq -er .reference "$parent/publication.json")
+  if [[ -n ${PARENT_DIGEST:-} && ${reference##*@} != "$PARENT_DIGEST" ]]; then
+    printf 'Parent manifest digest differs from the accepted digest: %s\n' "$reference" >&2
+    return 1
+  fi
   [[ "$reference" == "$repository-$parent_package@sha256:"* && "${reference##*@}" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
   if [[ ${XCODE_TOOLS:-} == components ]]; then
     unset MISO_REGISTRY_USERNAME MISO_REGISTRY_PASSWORD

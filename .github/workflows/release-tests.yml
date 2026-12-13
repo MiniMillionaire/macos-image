@@ -27,6 +27,7 @@ on:
       - ci/cleanup-offline-candidates.sh
       - ci/promote-offline-image.sh
       - ci/image-storage.sh
+      - ci/offline-image.sh
       - ci/offline-profile.sh
       - ci/release-image.sh
       - tests/acceptance-guards.sh
@@ -34,6 +35,7 @@ on:
       - tests/accepted-candidate-promotion.sh
       - tests/local-acceptance-record.sh
       - tests/offline-publication.sh
+      - tests/offline-parent-cache.sh
       - tests/offline-release-continuation.sh
       - tests/release-image.sh
   workflow_dispatch:
@@ -57,4 +59,5 @@ jobs:
       - run: /bin/bash tests/accepted-candidate-promotion.sh
       - run: /bin/bash tests/local-acceptance-record.sh
       - run: /bin/bash tests/offline-publication.sh
+      - run: /bin/bash tests/offline-parent-cache.sh
       - run: /bin/bash tests/offline-release-continuation.sh
