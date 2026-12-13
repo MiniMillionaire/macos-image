@@ -55,6 +55,17 @@ class FinalBaseTest(unittest.TestCase):
         with patch.object(guest,"text",side_effect=["System Integrity Protection status: enabled.","Authenticated Root status: disabled"]), self.assertRaises(ValueError):
             guest.protections()
 
+    def test_empty_or_changed_project_policy(self):
+        doc = dict(target=self.target, dataVolumeUUID=self.session, readonlyVerified=True, otherPolicyPreserved=True,
+                   projectScreenRecordingGrantRemoved=False, priorProjectGrantAbsent=True, beforeSHA256=None, afterSHA256=None)
+        self.assertTrue(guest.verified_migration(doc, self.target))
+        self.assertFalse(guest.verified_migration(dict(doc, priorProjectGrantAbsent=False), self.target))
+        self.assertFalse(guest.verified_migration(dict(doc, afterSHA256="5"*64), self.target))
+        changed = dict(doc, projectScreenRecordingGrantRemoved=True, priorProjectGrantAbsent=False,
+                       beforeSHA256="a"*64, afterSHA256="b"*64)
+        self.assertTrue(guest.verified_migration(changed, self.target))
+        self.assertFalse(guest.verified_migration(dict(changed, readonlyVerified=False), self.target))
+
     def test_rejects_pregrants(self):
         p = self.path / "security.json"
         doc = json.loads(p.read_text())

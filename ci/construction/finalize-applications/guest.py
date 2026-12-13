@@ -43,6 +43,17 @@ def protections():
     return sip, auth
 
 
+def verified_migration(doc, target):
+    before, after = doc["beforeSHA256"], doc["afterSHA256"]
+    def sha(value):
+        return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+    removed = (doc["projectScreenRecordingGrantRemoved"] is True and sha(before) and sha(after) and before != after)
+    absent = (doc["projectScreenRecordingGrantRemoved"] is False and doc.get("priorProjectGrantAbsent") is True and
+              before == after and (before is None or sha(before)))
+    return (doc["target"] == target and bool(uuid.UUID(doc["dataVolumeUUID"])) and
+            doc["otherPolicyPreserved"] is True and doc["readonlyVerified"] is True and (removed or absent))
+
+
 def finalize(scratch, out, shared):
     inputs = scratch / "inputs"
     prepared = read(shared / "binding.json")
@@ -56,8 +67,7 @@ def finalize(scratch, out, shared):
     print("Verified stock SIP and authenticated root", flush=True)
     migration = read(shared / "screen-policy-migration.json")
     migration_hash = digest(shared / "screen-policy-migration.json")
-    verify(migration_hash == prepared["inheritedPolicyMigrationSHA256"] and migration["target"] == target and
-           all(migration[key] is True for key in ("projectScreenRecordingGrantRemoved","otherPolicyPreserved","readonlyVerified")),
+    verify(migration_hash == prepared["inheritedPolicyMigrationSHA256"] and verified_migration(migration, target),
            "Missing verified project policy removal")
     enabled = run(["/usr/bin/defaults", "read", "com.apple.Safari", "AllowRemoteAutomation"], check=False)
     safari_exit = None

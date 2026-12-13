@@ -8,6 +8,7 @@ import subprocess
 import uuid
 
 from source import HERE, PROFILE, apps
+from guest import verified_migration
 from carrier_stage import PIN_SHA, stamp
 from factory_inputs import rooted
 from factory_vm import boot_stage, command
@@ -85,11 +86,7 @@ def run_guest(job, prepared, app, miso, toolsha):
     command("/bin/bash",ROOT / "ci/remove-inherited-screen-policy.sh", prepared["target"]["version"], image, migration_root)
     migration = rooted(migration_root, "screen-policy-migration.json")
     doc = apps.upstream.read_json(migration)
-    require(doc["target"] == prepared["target"] and all(doc[key] is True for key in
-            ("projectScreenRecordingGrantRemoved","otherPolicyPreserved","readonlyVerified")) and
-            re.fullmatch(r"[a-f0-9]{64}",doc["beforeSHA256"]) and re.fullmatch(r"[a-f0-9]{64}",doc["afterSHA256"]) and
-            doc["beforeSHA256"] != doc["afterSHA256"] and uuid.UUID(doc["dataVolumeUUID"]),
-            "Missing verified project screen-policy removal")
+    require(verified_migration(doc, prepared["target"]), "Missing verified project screen-policy removal")
     shutil.copyfile(migration, evidence / "screen-policy-migration.json")
     shared = job / "guest-inputs"
     shared.mkdir()
