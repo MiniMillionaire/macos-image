@@ -1,0 +1,67 @@
+name: Prepare stopped Base bootstrap
+
+on:
+  workflow_dispatch:
+    inputs:
+      macos_version:
+        description: Accepted Vanilla parent
+        required: true
+        type: choice
+        options: ['26.6', '26.6.1']
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: m5-image-acceptance
+  cancel-in-progress: false
+
+jobs:
+  checkpoint:
+    if: >-
+      github.repository == 'MiniMillionaire/macos-image' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+      github.triggering_actor == (vars.TRUSTED_ACTOR || 'cocoa-xu')
+    runs-on: [self-hosted, macOS, ARM64, macos-image-secondary]
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: bash
+    env:
+      IMAGE_PROFILE: ${{ inputs.macos_version }}
+      TARGET_VARIANT: base
+      VARIANT: base
+      KEEP_PARENT_IMAGE: 'true'
+      IMAGE_BOOTSTRAP_CHECKPOINT: 'true'
+      IMAGE_STORAGE_DIRECTORY: ${{ vars.IMAGE_STORAGE_DIRECTORY }}
+      BUILD_RUNNER_SELECTION: local
+      MISO_ROOT_COMMAND: ${{ vars.MISO_ROOT_COMMAND }}
+      MISO_VERSION: 0.5.27
+      MISO_TRANSFER_CONCURRENCY: ${{ vars.MISO_TRANSFER_CONCURRENCY || '8' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: cocoa-xu/miso@v0.5.27
+        with:
+          version: 0.5.27
+      - uses: oras-project/setup-oras@v2
+        with:
+          version: 1.3.4
+      - name: Prepare and verify stopped bootstrap
+        id: checkpoint
+        env:
+          BUILD_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/offline-image.sh bootstrap-checkpoint
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bootstrap-${{ inputs.macos_version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/offline-evidence/base/checkpoint.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Retire incomplete workspace
+        if: failure() && steps.checkpoint.outcome == 'failure' && steps.checkpoint.outputs.owns_workspace == 'true'
+        run: bash ci/offline-image.sh cleanup

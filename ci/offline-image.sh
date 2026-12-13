@@ -458,7 +458,7 @@ record() {
     '{path:$path,bytes:$bytes,sha256:$sha256}'
 }
 
-base() {
+base_recipe() {
   privileged test -f "$work/vanilla/manifest.json"
   local boot=boot material=policy-material
   if privileged test -f "$work/parent-boot/journal.json"; then
@@ -525,6 +525,10 @@ base() {
       {stage:"certificates",files:{plan:$certificates},directories:{inputs:"plans"}}
     ]}' > "$work/recipe.json"
   cp "$work/recipe.json" "$evidence/recipe.json"
+}
+
+base() {
+  base_recipe
   privileged "$miso" base build --source "$work/vanilla" --recipe "$work/recipe.json" \
     --inputs "$work" --output "$work/base" | tee "$evidence/base.json" >/dev/null
 }
@@ -700,6 +704,7 @@ trap finish EXIT
 monitor_pid=$!
 case "$stage" in
   prepare|download|restore|policy|software|base|publish|collect|cleanup) "$stage" ;;
+  bootstrap-checkpoint) source "$root/ci/bootstrap-checkpoint.sh"; bootstrap_checkpoint ;;
   export) export_image ;;
   import) import_parent ;;
   xcode-inputs) bash "$root/ci/offline-xcode.sh" prepare ;;

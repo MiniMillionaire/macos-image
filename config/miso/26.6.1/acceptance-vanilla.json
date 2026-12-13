@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "target": {
+    "version": "26.6.1",
+    "build": "25G76"
+  },
+  "profile": "26.6.1",
+  "publication": {
+    "tag": "26.6.1",
+    "prerelease": false
+  },
+  "variant": "vanilla",
+  "reference": "ghcr.io/minimillionaire/macos-tahoe-vanilla@sha256:f8ccdb674057fd857565e899e6b7770fb7c9524aefe187ef6a2dafe2ba440496",
+  "sourceRevision": "0f505976cba5fe530cceca79aeae2f445272d6ab",
+  "buildRun": "https://github.com/MiniMillionaire/macos-image/actions/runs/48951176882",
+  "buildCandidate": "48951176882-1",
+  "acceptanceRun": "https://github.com/MiniMillionaire/macos-image/actions/runs/48966763143",
+  "acceptanceAttempt": "1",
+  "anonymousDownloadVerified": true,
+  "constructionVMStarted": false,
+  "componentInstallation": null,
+  "acceptedAt": "2026-12-12T11:12:37Z",
+  "xcodeFlavor": null,
+  "diskShrink": {
+    "version": 1,
+    "beforeBytes": 68719476736,
+    "minimumBytes": 31928111104,
+    "reserveBytes": 8589934592,
+    "stepBytes": 10000000000,
+    "targetBytes": 50000000000,
+    "afterBytes": 50000003072,
+    "diskState": "2181597 50000003072 1797071538.521123999 1797071538.521123999"
+  },
+  "runtime": {
+    "exitCode": 0,
+    "vmStarted": true,
+    "vmStopped": true,
+    "sourceUnchanged": true,
+    "sourceCheck": "APFS clone isolation and source inode, size, allocation, modification and change times",
+    "rosettaInstalled": false,
+    "manualGuestRepair": false,
+    "desktopPolicy": {
+      "allowedNotificationCenterWindows": 1,
+      "otherApplicationWindows": 0
+    },
+    "host": {
+      "model": "Mac17,16",
+      "macOS": "27.0.1",
+      "build": "26A434",
+      "tart": "2.40.1"
+    },
+    "checks": [
+      "health-boot-1",
+      "health-boot-2",
+      "original-requirements",
+      "compile",
+      "health",
+      "final-desktop",
+      "credential-rotation-before-cold-boot",
+      "credential-rotation-after-cold-boot"
+    ],
+    "authenticationAndInputVerified": true,
+    "diagnostics": "Health and boot checks retained; crash archive not collected.",
+    "bootEvents": {
+      "inherited": 0,
+      "acceptance": 2,
+      "total": 2
+    }
+  }
+}

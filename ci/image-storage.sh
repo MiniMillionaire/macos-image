@@ -4,6 +4,10 @@ image_storage_paths() {
   IMAGE_BUILD_WORKSPACE="$RUNNER_TEMP/offline-image"
   IMAGE_ACCEPTANCE_WORKSPACE="$RUNNER_TEMP/acceptance-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
   IMAGE_CACHE_ROOT="$HOME/.cache/macos-image"
+  if [[ ${IMAGE_BOOTSTRAP_CHECKPOINT:-false} == true ]]; then
+    [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]] || return 1
+    IMAGE_BUILD_WORKSPACE="$HOME/.local/share/macos-image/runs/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/build"
+  fi
   if [[ -n ${IMAGE_STORAGE_DIRECTORY:-} ]]; then
     local directory=$IMAGE_STORAGE_DIRECTORY device info mount
     [[ "$directory" == /* && "$directory" != *$'\n'* && "$directory" != *$'\r'* &&

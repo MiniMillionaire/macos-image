@@ -27,6 +27,20 @@ checks, and successful construction retains the imported parent cache. Leave it
 empty to construct the required parents in the same job. Native Tahoe Xcode
 profiles already select their pinned Base without a parent run ID.
 
+For the 26.6 and 26.6.1 Vanilla parents, **Prepare stopped Base bootstrap** on
+`main` builds stages 01 (static) and 02 (Homebrew bootstrap) with MISO 0.5.27.
+The profile's checked-in Vanilla acceptance receipt pins the construction run
+and published OCI digest. The job uses the same parent importer, policy
+inspection and Base recipe generation as the release workflow.
+
+The `bootstrap-<profile>-<run>-<attempt>` artifact contains `checkpoint.json`.
+Its `workspace` is relative to the runner's macos-image storage directory
+(default `~/.local/share/macos-image`). That private workspace retains the
+accepted Vanilla, software inputs, `recipe.json` and the stopped `base`
+checkpoint. Pass the recorded journal and recipe paths and SHA-256 values to
+`ci/construction/bottle-layer/run-stage.py` on the same runner. Each attempt
+has its own workspace. Retire it after dependent stages finish.
+
 The job performs construction, mandatory logical disk shrinking, two cold boots,
 functional acceptance, publication, eligible stable aliases, and payload cleanup.
 Acceptance uses a separate APFS clone of the local result, avoiding a candidate
