@@ -15,6 +15,10 @@ finish() {
     sudo -n networksetup -setnetworkserviceenabled "$service" on || rc=1
     [[ $(networksetup -getnetworkserviceenabled "$service") == Enabled ]] || rc=1
   fi
+  if [[ $rc == 0 ]]; then
+    cd /private/tmp
+    [[ "$local_stage" == /private/tmp/miso-application-stage.* && ! -L "$local_stage" ]] && /bin/rm -rf -- "$local_stage" || rc=1
+  fi
   printf '%s\n' "$rc" > "$out/exit"
   sudo -n /sbin/shutdown -h now
   exit "$rc"
