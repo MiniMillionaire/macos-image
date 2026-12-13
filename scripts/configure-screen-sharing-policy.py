@@ -59,15 +59,14 @@ def configure(image):
                 require(isinstance(values, dict), "Invalid privacy policy")
                 services = values.setdefault("Services", {})
                 require(isinstance(services, dict), "Invalid privacy services")
-                for service in ("ScreenCapture", "PostEvent"):
-                    entries = services.get(service, [])
-                    require(isinstance(entries, list) and all(isinstance(item, dict) for item in entries),
-                            "Invalid privacy service entries")
-                    identity = "com.apple.screensharing.agent"
-                    services[service] = [item for item in entries if item.get("Identifier") != identity] + [{
-                        "Allowed": True, "Identifier": identity, "IdentifierType": "bundleID",
-                        "CodeRequirement": 'identifier "com.apple.screensharing.agent" and anchor apple',
-                    }]
+                entries = services.get("PostEvent", [])
+                require(isinstance(entries, list) and all(isinstance(item, dict) for item in entries),
+                        "Invalid privacy service entries")
+                identity = "com.apple.screensharing.agent"
+                services["PostEvent"] = [item for item in entries if item.get("Identifier") != identity] + [{
+                    "Allowed": True, "Identifier": identity, "IdentifierType": "bundleID",
+                    "CodeRequirement": 'identifier "com.apple.screensharing.agent" and anchor apple',
+                }]
                 temporary = None
                 try:
                     with tempfile.NamedTemporaryFile(dir=parent, delete=False) as stream:
@@ -90,7 +89,7 @@ def configure(image):
                 Path(directory).rmdir()
     finally:
         command("/usr/sbin/diskutil", "eject", whole)
-    print("Configured guest Screen Sharing capture and input permissions")
+    print("Configured guest Screen Sharing input permission")
 
 
 if __name__ == "__main__":

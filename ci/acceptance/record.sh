@@ -5,6 +5,7 @@ runtime="$work/runtime/runtime-status.json"
 jq -e '.exitCode == 0 and .vmStopped and .sourceUnchanged' "$runtime" >/dev/null
 grep -qx 'credential-rotation-before-cold-boot 0' "$work/runtime/checks.tsv"
 grep -qx 'credential-rotation-after-cold-boot 0' "$work/runtime/checks.tsv"
+grep -qx 'remote-authentication 0' "$work/runtime/checks.tsv"
 diagnostics='Health and boot checks retained; crash archive not collected.'
 if [[ -s "$work/runtime/diagnostics.tar" ]]; then
   diagnostics='Crash archive and health checks retained in the acceptance artifact.'
@@ -31,7 +32,7 @@ jq -n --slurpfile publication "$work/cloud/publication.json" \
      desktopPolicy:{allowedNotificationCenterWindows:1,otherApplicationWindows:0},
      host:{model:$model,macOS:$macos,build:$os_build,tart:$tart},
      checks:($checks | split("\n") | map(select(length > 0) | split(" ")[0])),
-     authenticationAndInputVerified:true,diagnostics:$diagnostics})}' \
+     authenticationVerified:true,diagnostics:$diagnostics})}' \
   > "$work/evidence/acceptance.json"
 if [[ "$IMAGE_TYPE" == xcode ]]; then
   jq --slurpfile xcode "$work/runtime/xcode-config.json" \

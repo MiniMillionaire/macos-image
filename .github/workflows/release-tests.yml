@@ -10,6 +10,16 @@ on:
       - .github/workflows/offline-release-continuation.yml
       - .github/workflows/release-image.yml
       - ci/acceptance/helpers/guest.sh
+      - ci/acceptance/helpers/vnc-smoke.c
+      - ci/acceptance/helpers/xcode-gui.sh
+      - ci/acceptance/helpers/accessibility-layout.sh
+      - ci/acceptance/run.sh
+      - ci/acceptance/tools.sh
+      - ci/construction/prepare-upgraded.sh
+      - scripts/guest/verify-image.sh
+      - scripts/configure-screen-sharing-policy.py
+      - tests/screen-sharing-policy.py
+      - tests/desktop-windows.js
       - ci/acceptance/prepare.sh
       - ci/acceptance/record*.sh
       - ci/acceptance/two-boot.jq
@@ -20,6 +30,7 @@ on:
       - ci/offline-profile.sh
       - ci/release-image.sh
       - tests/acceptance-guards.sh
+      - tests/acceptance-no-screen-capture.sh
       - tests/accepted-candidate-promotion.sh
       - tests/local-acceptance-record.sh
       - tests/offline-publication.sh
@@ -40,6 +51,9 @@ jobs:
           persist-credentials: false
       - run: /bin/bash tests/release-image.sh
       - run: /bin/bash tests/acceptance-guards.sh
+      - run: /bin/bash tests/acceptance-no-screen-capture.sh
+      - run: python3 tests/screen-sharing-policy.py
+      - run: node tests/desktop-windows.js
       - run: /bin/bash tests/accepted-candidate-promotion.sh
       - run: /bin/bash tests/local-acceptance-record.sh
       - run: /bin/bash tests/offline-publication.sh

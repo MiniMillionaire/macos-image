@@ -81,8 +81,7 @@ remote() { ssh "${options[@]}" "admin@$ip" "$@"; }
 vnc() {
   /usr/bin/env \
     "SSH_ASKPASS=$SSH_ASKPASS" SSH_ASKPASS_REQUIRE=force DISPLAY=:0 \
-    "VNC_AUTH=${VNC_AUTH:-}" "VNC_POINTER_COMMAND=${VNC_POINTER_COMMAND:-}" \
-    "VNC_CAPTURE_PATH=${VNC_CAPTURE_PATH:-}" \
+    "VNC_AUTH=${VNC_AUTH:-}" \
     /bin/sh -c 'umask 022; exec "$@"' vnc-client "$run/tools/vnc-smoke" "$@"
 }
 remote_script() {
@@ -203,16 +202,12 @@ done
 jq -Rn '[inputs | split("\t") | {boot:(.[0]|tonumber),sshSeconds:(.[1]|tonumber)}]' \
   < "$log/boot-times.tsv" > "$log/boot-times.json"
 printf "::notice::VM started; waiting for the guest desktop.\n"
-scp "${options[@]}" "$root/scripts/guest/user-tcc-database.sh" "admin@$ip:/tmp/macos-image-user-tcc-database.sh" > "$log/scp.log" 2>&1
 remote_script original-requirements "$root/scripts/guest/verify-image.sh" "IMAGE_PROFILE=$image_profile" "IMAGE_FLAVOR=$image_flavor" GUEST_USERNAME=admin ALLOW_NOTIFICATION_CENTER=true
 if [[ "$variant" == xcode ]]; then
   scp "${options[@]}" "$log/xcode-config.json" "admin@$ip:/private/tmp/offline-xcode-config.json" >> "$log/scp.log" 2>&1
   remote_script xcode-tools "$helpers/xcode-tools.sh"
   remote_script xcode-ddi "$helpers/xcode-ddi.sh"
-  gui_status=0
-  remote_script xcode-gui "$helpers/xcode-gui.sh" || gui_status=$?
-  scp "${options[@]}" "admin@$ip:/private/tmp/miso-xcode-gui.png" "$log/xcode-gui.png" >> "$log/scp.log" 2>&1 || gui_status=1
-  [[ "$gui_status" == 0 ]] || exit "$gui_status"
+  remote_script xcode-gui "$helpers/xcode-gui.sh"
   remote_script compile "$helpers/xcode-compile.sh"
   remote_script mobile-tools "$helpers/xcode-mobile-tools.sh"
   while IFS=$'\t' read -r platform build; do
@@ -235,44 +230,15 @@ session_state after-negative
 remote 'if pkgutil --pkg-info com.apple.pkg.RosettaUpdateAuto; then exit 1; fi; test ! -e /Library/Apple/usr/libexec/oah/libRosettaRuntime' > "$log/no-rosetta.log" 2>&1
 if [[ "$variant" != vanilla ]]; then
   remote_script base-tools "$helpers/base-extra.sh"
-  remote_script tcc "$helpers/tcc-ready.sh"
-  remote 'osascript -e '\''tell application "TextEdit" to quit'\''; rm "$HOME/Documents/base-tcc-control.txt" /private/tmp/base-tcc-screen.png'
+  remote_script accessibility-layout "$helpers/accessibility-layout.sh"
   remote_script safari "$helpers/safari.sh"
   remote 'osascript -e '\''tell application "Safari" to quit'\'''
 fi
-nonce=$(openssl rand -hex 16)
-witness="/private/tmp/offline-vnc-witness-$nonce.json"
-scp -r "${options[@]}" "$run/tools/InputWitness.app" "admin@$ip:/private/tmp/" >> "$log/scp.log" 2>&1
-remote "open -n /private/tmp/InputWitness.app --args $witness $nonce"
-for attempt in {1..20}; do
-  remote "cat $witness" > "$log/witness-before.json" 2> "$log/witness-read.log" || true
-  if jq -e '.ready == true and .clicks == 0 and .text == "" and .window_is_key == false' "$log/witness-before.json" >/dev/null 2>&1; then break; fi
-  sleep 1
-done
-jq -e '.ready == true and .clicks == 0 and .text == "" and .window_is_key == false' "$log/witness-before.json" >/dev/null
-read -r x y focus_x width height < <(jq -r '[.target[0] + .target[2]/2, .target[1] + .target[3]/2, .target[0] - 32, .screen[2], .screen[3]] | map(floor) | @tsv' "$log/witness-before.json")
-{
-  printf '#!/bin/bash\nset -euo pipefail\n'
-  printf '%q ' /usr/bin/ssh "${options[@]}" "admin@$ip" '/private/tmp/InputWitness.app/Contents/MacOS/InputWitness --pointer'
-  printf '| /usr/bin/jq -r '\''@tsv'\''\n'
-} > "$log/observe-pointer.sh"
-chmod 700 "$log/observe-pointer.sh"
-VNC_AUTH=ard VNC_POINTER_COMMAND="$log/observe-pointer.sh" VNC_CAPTURE_PATH="$log/frame.ppm" vnc "$ip" admin "$x" "$y" "$focus_x" "$width" "$height" "$nonce" > "$log/vnc-input.json"
-remote "cat $witness" > "$log/witness-after.json"
-jq -e --arg nonce "$nonce" '
-  .nonce == $nonce and .clicks == 1 and .text == $nonce and
-  ([.observed_events[] | select(.type == 10)] as $keys |
-    ($keys | length) == ($nonce | length) and
-    all($keys[]; .window_is_key and .application_active))
-' "$log/witness-after.json" >/dev/null
-session_state after-input
+VNC_AUTH=ard vnc "$ip" admin > "$log/ard-positive.json"
 negative=0
 VNC_AUTH=ard vnc "$ip" wrong-password > "$log/ard-negative.json" || negative=$?
 [[ "$negative" == 2 ]] || exit 1
-session_state after-ard-negative
-witness_pid=$(jq -er '.pid | select(. > 1)' "$log/witness-after.json")
-remote "kill $witness_pid; rm -rf /private/tmp/InputWitness.app; rm $witness"
-session_state after-witness
+printf 'remote-authentication 0\n' >> "$log/checks.tsv"
 remote 'stat -f %Su /dev/console; ps -axo pid,ppid,etime,comm | egrep "(Finder|Dock|screensharing|loginwindow)"' > "$log/desktop-processes.txt"
 remote_script health "$helpers/health.sh"
 expected_boot_events=$((initial_boot_events + boot_cycles - 1))

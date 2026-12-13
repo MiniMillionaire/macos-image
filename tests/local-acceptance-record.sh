@@ -19,9 +19,9 @@ snapshot() { stat -f '%i %z %b %.9Fm %.9Fc' "$ACCEPTANCE_WORKSPACE/tart/vms/sour
 snapshot > "$ACCEPTANCE_WORKSPACE/evidence/prepared-source-state.txt"
 printf '{}\n' > "$ACCEPTANCE_WORKSPACE/evidence/disk-shrink.json"
 cat > "$ACCEPTANCE_WORKSPACE/evidence/acceptance.json" <<'JSON'
-{"variant":"base","runtime":{"exitCode":0,"manualGuestRepair":false,"authenticationAndInputVerified":true,
+{"variant":"base","runtime":{"exitCode":0,"manualGuestRepair":false,"authenticationVerified":true,
 "bootEvents":{"acceptance":2},"checks":["health-boot-1","health-boot-2","original-requirements","compile",
-"health","final-desktop","credential-rotation-before-cold-boot","credential-rotation-after-cold-boot","base-tools","tcc","safari"]}}
+"health","final-desktop","credential-rotation-before-cold-boot","credential-rotation-after-cold-boot","base-tools","accessibility-layout","safari","remote-authentication"]}}
 JSON
 record() { /bin/bash "$fixture/ci/acceptance/record-local.sh"; }
 directory="$HOME/.local/share/macos-image/publications/$LOCAL_PUBLICATION"
@@ -33,7 +33,9 @@ cp "$ACCEPTANCE_WORKSPACE/evidence/acceptance.json" "$fixture/accepted.json"
 for invalid in '.runtime.exitCode = 1' '.runtime.manualGuestRepair = true' \
   '.runtime.bootEvents.acceptance = 1' \
   '.runtime.checks -= ["credential-rotation-after-cold-boot"]' \
-  '.runtime.checks -= ["tcc"]'; do
+  '.runtime.authenticationVerified = false' \
+  '.runtime.checks -= ["remote-authentication"]' \
+  '.runtime.checks -= ["accessibility-layout"]'; do
   jq "$invalid" "$fixture/accepted.json" > "$ACCEPTANCE_WORKSPACE/evidence/acceptance.json"
   if record > "$fixture/rejected.log" 2>&1; then exit 1; fi
   [[ ! -e "$directory" && -f "$ACCEPTANCE_WORKSPACE/tart/vms/source/disk.img" ]] || exit 1

@@ -7,7 +7,6 @@ variant=${3:?Variant required}
 mkdir "$output"
 export TART_HOME="$work/tart" TART_NO_AUTO_PRUNE=1
 export SSH_ASKPASS="$root/ci/acceptance/helpers/askpass.sh" SSH_ASKPASS_REQUIRE=force DISPLAY=:0
-swiftc -O -target arm64-apple-macosx15.0 "$root/ci/construction/capture-reminder.swift" -o "$work/bin/capture-reminder"
 vm_pid=
 finish() {
   local status=$?
@@ -54,9 +53,6 @@ if [[ "$variant" == base ]]; then
     '. + {coreRepository:$sources[0].repositories["Homebrew/homebrew-core"]}' \
     "$root/config/miso/native-update.json" > "$output/native-update.json"
   scp "${options[@]}" "$output/native-update.json" "admin@$ip:/private/tmp/native-update.json"
-  scp "${options[@]}" "$work/bin/capture-reminder" "admin@$ip:/private/tmp/capture-reminder"
   remote /bin/bash -s < "$root/ci/construction/prepare-base-metadata.sh" > "$output/homebrew.log" 2>&1
-  remote '/usr/sbin/screencapture -x /private/tmp/construction-capture.png' </dev/null > "$output/capture.log" 2>&1
-  remote /private/tmp/capture-reminder </dev/null > "$output/capture-reminder.json" 2> "$output/capture-reminder.log"
-  remote 'rm /private/tmp/construction-capture.png /private/tmp/capture-reminder /private/tmp/native-update.json'
+  remote 'rm /private/tmp/native-update.json'
 fi

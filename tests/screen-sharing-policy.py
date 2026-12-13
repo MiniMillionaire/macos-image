@@ -67,13 +67,12 @@ class ScreenSharingPolicyTests(unittest.TestCase):
             self.assertEqual(ejected, ["/dev/disk90"])
             services = plistlib.loads(privacy.read_bytes())["Services"]
             self.assertEqual(services["Other"], [unrelated])
-            self.assertIn(unrelated, services["ScreenCapture"])
-            for service in ("ScreenCapture", "PostEvent"):
-                granted = [entry for entry in services[service] if entry.get("Allowed") is True]
-                self.assertEqual(len(granted), 1)
-                self.assertEqual(granted[0]["Identifier"], "com.apple.screensharing.agent")
-                self.assertEqual(granted[0]["CodeRequirement"],
-                                 'identifier "com.apple.screensharing.agent" and anchor apple')
+            self.assertEqual(services["ScreenCapture"], [unrelated])
+            granted = [entry for entry in services["PostEvent"] if entry.get("Allowed") is True]
+            self.assertEqual(len(granted), 1)
+            self.assertEqual(granted[0]["Identifier"], "com.apple.screensharing.agent")
+            self.assertEqual(granted[0]["CodeRequirement"],
+                             'identifier "com.apple.screensharing.agent" and anchor apple')
 
 
 if __name__ == "__main__":

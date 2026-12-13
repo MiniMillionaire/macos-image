@@ -25,46 +25,58 @@ verify_desktop() {
 ObjC.import("AppKit");
 ObjC.import("CoreGraphics");
 
+function describeWindows(windows) {
+    return JSON.stringify(windows.map(function(window) {
+        return {owner: window.kCGWindowOwnerName, pid: window.kCGWindowOwnerPID,
+                layer: window.kCGWindowLayer, bounds: window.kCGWindowBounds, alpha: window.kCGWindowAlpha};
+    }));
+}
+
 function run(arguments) {
-    var session = ObjC.deepUnwrap(ObjC.castRefToObject($.CGSessionCopyCurrentDictionary()));
-    if (session.kCGSSessionUserNameKey !== arguments[0] ||
-        !session.kCGSSessionOnConsoleKey || !session.kCGSessionLoginDoneKey ||
-        session.CGSSessionScreenIsLocked) {
-        throw new Error("The desktop session is not logged in and unlocked");
-    }
-    var running = $.NSWorkspace.sharedWorkspace.runningApplications;
-    for (var index = 0; index < running.count; index++) {
-        var application = running.objectAtIndex(index);
-        if (Number(application.activationPolicy) === 0 &&
-            ObjC.unwrap(application.bundleIdentifier) !== "com.apple.finder") {
-            throw new Error("Unexpected desktop application: " + ObjC.unwrap(application.localizedName));
-        }
-    }
     var options = $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements;
-    var windows = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(options, $.kCGNullWindowID)));
     var menuLevel = Number($.CGWindowLevelForKey($.kCGMainMenuWindowLevelKey));
     var dockLevel = Number($.CGWindowLevelForKey($.kCGDockWindowLevelKey));
     var statusLevel = Number($.CGWindowLevelForKey($.kCGStatusWindowLevelKey));
     var statusOwners = ["Control Center", "Spotlight", "SystemUIServer", "TextInputMenuAgent"];
-    var visible = windows.filter(function(window) {
-        if (window.kCGWindowAlpha <= 0) return false;
-        var owner = window.kCGWindowOwnerName;
-        var name = window.kCGWindowName || "";
-        var level = window.kCGWindowLayer;
-        if (owner === "Window Server" && level === menuLevel) return false;
-        if (owner === "Dock" && (level === dockLevel || name.indexOf("Wallpaper-") === 0)) return false;
-        return level !== statusLevel || statusOwners.indexOf(owner) === -1;
-    });
-    if (arguments[1] === "true" && visible.length === 1 &&
-        visible[0].kCGWindowOwnerName === "Notification Center") {
-        return "Verified desktop with one permitted Notification Center window: " + JSON.stringify(visible[0]);
+    for (var attempt = 0; ; attempt++) {
+        var session = ObjC.deepUnwrap(ObjC.castRefToObject($.CGSessionCopyCurrentDictionary()));
+        if (session.kCGSSessionUserNameKey !== arguments[0] ||
+            !session.kCGSSessionOnConsoleKey || !session.kCGSessionLoginDoneKey ||
+            session.CGSSessionScreenIsLocked) {
+            throw new Error("The desktop session is not logged in and unlocked");
+        }
+        var windows = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(options, $.kCGNullWindowID)));
+        var running = $.NSWorkspace.sharedWorkspace.runningApplications;
+        for (var index = 0; index < running.count; index++) {
+            var application = running.objectAtIndex(index);
+            if (Number(application.activationPolicy) === 0 &&
+                ObjC.unwrap(application.bundleIdentifier) !== "com.apple.finder") {
+                var pid = Number(application.processIdentifier);
+                var owned = windows.filter(function(window) { return window.kCGWindowOwnerPID === pid; });
+                throw new Error("Unexpected desktop application: " + ObjC.unwrap(application.localizedName) +
+                                "; windows: " + describeWindows(owned));
+            }
+        }
+        var visible = windows.filter(function(window) {
+            if (window.kCGWindowAlpha <= 0) return false;
+            var owner = window.kCGWindowOwnerName;
+            var name = window.kCGWindowName || "";
+            var level = window.kCGWindowLayer;
+            if (owner === "Window Server" && level === menuLevel) return false;
+            if (owner === "Dock" && (level === dockLevel || name.indexOf("Wallpaper-") === 0)) return false;
+            return level !== statusLevel || statusOwners.indexOf(owner) === -1;
+        });
+        if (!visible.length) return "Verified clean desktop: logged in, unlocked, and no application windows";
+        if (arguments[1] === "true" && visible.length === 1 &&
+            visible[0].kCGWindowOwnerName === "Notification Center") {
+            return "Verified desktop with one permitted Notification Center window: " + JSON.stringify(visible[0]);
+        }
+        if (attempt === 10 || !visible.every(function(window) { return window.kCGWindowOwnerName === "Window Server"; })) {
+            throw new Error("Unexpected desktop windows: " + describeWindows(visible));
+        }
+        if (attempt === 0) console.log("Waiting for Window Server windows to clear: " + describeWindows(visible));
+        delay(2);
     }
-    if (visible.length) {
-        throw new Error("Unexpected desktop windows: " + visible.map(function(window) {
-            return window.kCGWindowOwnerName;
-        }).join(", "));
-    }
-    return "Verified clean desktop: logged in, unlocked, and no application windows";
 }
 JAVASCRIPT
 }
@@ -104,7 +116,6 @@ verify_vanilla() {
 
 verify_base() {
   source "$HOME/.zprofile"
-  guest_agent_path=$(realpath /opt/homebrew/bin/tart-guest-agent)
   test -d /Users/runner
   test -f "$HOME/.ssh/known_hosts"
   test -x "$HOME/actions-runner/run.sh"
@@ -113,17 +124,6 @@ verify_base() {
   done
   csrutil status | grep -F disabled >/dev/null
   sudo launchctl print system/dev.macos-image.tart-guest-daemon >/dev/null
-  tcc_query="
-    SELECT count(*) FROM access
-    WHERE auth_value = 2 AND (
-      (service = 'kTCCServiceAccessibility' AND client = '/usr/libexec/sshd-keygen-wrapper') OR
-      (service = 'kTCCServiceScreenCapture' AND client = '$guest_agent_path')
-    );
-  "
-  user_tcc=$(bash /tmp/macos-image-user-tcc-database.sh)
-  for database in "/Library/Application Support/com.apple.TCC/TCC.db" "$user_tcc"; do
-    test "$(sudo sqlite3 -readonly -cmd '.timeout 30000' "$database" "$tcc_query")" = 2
-  done
 }
 
 verify_slim() {

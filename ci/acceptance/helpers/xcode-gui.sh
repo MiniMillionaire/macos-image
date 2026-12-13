@@ -16,7 +16,6 @@ done < <(jq -r '.sdks[].name | select(. == "macosx" or . == "iphoneos" or . == "
 finish() {
   status=$?
   trap - EXIT
-  screencapture -x /private/tmp/miso-xcode-gui.png || status=1
   osascript -e 'tell application id "com.apple.dt.Xcode" to quit' || status=1
   exit "$status"
 }

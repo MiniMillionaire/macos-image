@@ -36,8 +36,8 @@ advance stable aliases, and older stable backfills cannot lower `latest`.
 
 IPSW profiles retain the MISO construction path. Profiles with `updateProfile`
 use the existing pinned native installer or software-update route. Construction
-finishes post-upgrade setup, prepares inherited tool metadata and screen-capture
-permissions, removes inherited Rosetta, and shuts down before acceptance. The
+finishes post-upgrade setup, prepares inherited tool metadata, removes inherited
+Rosetta, and shuts down before acceptance. The
 acceptance clone receives no interactive repair. Tahoe Xcode profiles use their
 digest-pinned `nativeBase`, the pinned XIP in their input configuration, native
 Xcode component installation, and the same functional acceptance scripts.
@@ -137,10 +137,11 @@ Screen Sharing or the VM console before preparing the independent acceptance
 clone; that clone must cold-boot to an unlocked desktop without intervention.
 The inherited Base toolset uses Homebrew 7.0.2. Pin its formula metadata to the
 installation-time core snapshot `db131bf51ae092c2f193e865cc346b2a1adefed8` so the
-installed bottles retain matching dependency declarations. Exercise SSH screen
-capture in construction and resolve any system reminder before preparing the final
-clone; independent acceptance must run without interactive permission prompts.
-On the stopped image, apply the same capture and input policy as MISO with
+installed bottles retain matching dependency declarations. Base acceptance reads
+a dedicated TextEdit window through Accessibility. Xcode acceptance checks its
+first-launch windows and controls. CI records the outcome without capturing the
+display or asking for screen recording access.
+On the stopped image, apply the Screen Sharing input policy with
 `sudo python3 scripts/configure-screen-sharing-policy.py
 <image-directory>`. Before local publication, remove inherited Rosetta artifacts
 with `scripts/remove-rosetta`, then shrink and accept the image against the current
