@@ -14,7 +14,15 @@ accounts=$(/usr/bin/dscl . -list /Users UniqueID | /usr/bin/awk '$NF >= 500 && $
   printf 'Unexpected local login accounts or home directory.\n' >&2
   exit 1
 }
-access=$(/usr/bin/osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); String(Boolean($.CGPreflightScreenCaptureAccess()))')
+access=$(/usr/bin/python3 - <<'PYTHON'
+from ctypes import CDLL, c_bool
+
+check = CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics").CGPreflightScreenCaptureAccess
+check.argtypes = []
+check.restype = c_bool
+print("true" if check() else "false")
+PYTHON
+)
 [[ "$access" == false ]] || { printf 'Unexpected screen recording access for the SSH probe.\n' >&2; exit 1; }
 session=$(/usr/sbin/sysctl -n kern.bootsessionuuid)
 /opt/homebrew/bin/jq -cn --arg boot "$session" \
