@@ -2,6 +2,32 @@ name: Build and release macOS image
 run-name: Release macOS ${{ inputs.macos_version }} ${{ inputs.image_type }} ${{ inputs.xcode_version }} ${{ inputs.xcode_flavor }}
 
 on:
+  workflow_call:
+    inputs:
+      macos_version:
+        type: string
+        required: true
+      image_type:
+        type: string
+        required: true
+      xcode_version:
+        type: string
+        required: true
+      xcode_flavor:
+        type: string
+        required: true
+      parent_digest:
+        type: string
+        required: true
+      publish:
+        type: boolean
+        required: true
+      release_slot:
+        type: string
+        required: true
+    secrets:
+      XCODE_BASE_URL:
+        required: true
   workflow_dispatch:
     inputs:
       macos_version:
@@ -44,6 +70,7 @@ permissions:
 
 concurrency:
   group: m5-image-acceptance
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -68,6 +95,7 @@ jobs:
       TARGET_VARIANT: ${{ inputs.image_type }}
       XCODE_VERSION: ${{ inputs.xcode_version }}
       XCODE_FLAVOR: ${{ inputs.xcode_flavor }}
+      RELEASE_SLOT: ${{ inputs.release_slot }}
       PARENT_RUN: ${{ inputs.parent_run_id }}
       PARENT_DIGEST: ${{ inputs.parent_digest }}
       MISO_VERSION: >-
@@ -114,7 +142,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}${{ inputs.release_slot && format('-{0}', inputs.release_slot) || '' }}
           path: |
             ${{ env.RELEASE_EVIDENCE }}
           retention-days: 30

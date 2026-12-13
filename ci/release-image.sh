@@ -27,7 +27,7 @@ if [[ "$TARGET_VARIANT" == xcode ]]; then
   PUBLICATION_TAG="$PUBLICATION_TAG-xcode$XCODE_VERSION"
   if [[ ! "$XCODE_VERSION" =~ ^[0-9]+([.][0-9]+)*$ ]]; then IMAGE_PRERELEASE=true; fi
 fi
-export LOCAL_PUBLICATION="release-$GITHUB_RUN_ID"
+export LOCAL_PUBLICATION="release-$GITHUB_RUN_ID${RELEASE_SLOT:+-$RELEASE_SLOT}"
 method=$(jq -er 'if .ipsw then "offline" elif .updateProfile then "update" else error("No automated construction route") end' "$profile")
 export PARENT_RUN=${PARENT_RUN:-}
 export PARENT_DIGEST=${PARENT_DIGEST:-}

@@ -44,6 +44,11 @@ image_storage_paths() {
     if [[ -n ${IMAGE_STORAGE_DIRECTORY:-} ]]; then
       IMAGE_RELEASE_WORKSPACE="$directory/macos-image/runs/release-$GITHUB_RUN_ID"
     fi
+    if [[ -n ${RELEASE_SLOT:-} ]]; then
+      case "$RELEASE_SLOT" in 26.6-full|26.6-slim|26.6.1-full|26.6.1-slim) ;; *) return 1 ;; esac
+      [[ "${TARGET_VARIANT:-}" == xcode && "$RELEASE_SLOT" == "${IMAGE_PROFILE:-}-${XCODE_FLAVOR:-}" ]] || return 1
+      IMAGE_RELEASE_WORKSPACE+="-$RELEASE_SLOT"
+    fi
     IMAGE_BUILD_WORKSPACE="$IMAGE_RELEASE_WORKSPACE/build"
     IMAGE_ACCEPTANCE_WORKSPACE="$IMAGE_RELEASE_WORKSPACE/acceptance"
   fi

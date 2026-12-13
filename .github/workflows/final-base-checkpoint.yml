@@ -93,3 +93,13 @@ jobs:
     uses: ./.github/workflows/accept-final-base.yml
     with:
       marker_attempt: ${{ needs.finalize.outputs.marker_attempt }}
+
+  xcode:
+    needs: accept
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    uses: ./.github/workflows/protected-xcode-relay.yml
+    secrets:
+      XCODE_BASE_URL: ${{ secrets.XCODE_BASE_URL }}

@@ -13,6 +13,9 @@ on:
       - .github/workflows/offline-image.yml
       - .github/workflows/offline-release-continuation.yml
       - .github/workflows/release-image.yml
+      - .github/workflows/protected-xcode-relay.yml
+      - ci/plan-protected-xcode.py
+      - tests/protected-xcode-relay.py
       - ci/stock-policy-migration.py
       - ci/*stock*policy.sh
       - ci/*screen*policy.sh
@@ -106,6 +109,7 @@ jobs:
       - run: python3 -B tests/final-base-checkpoint.py
       - run: /bin/bash tests/checkpoint-carrier.sh
       - run: /bin/bash tests/release-image.sh
+      - run: python3 tests/protected-xcode-relay.py
       - run: /usr/bin/python3 tests/copy-policy-image.py
       - run: /usr/bin/python3 tests/grow-tart-image.py
       - run: /bin/bash tests/acceptance-guards.sh
