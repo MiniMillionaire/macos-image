@@ -41,6 +41,8 @@ jobs:
       queue: max
       cancel-in-progress: false
     runs-on: [self-hosted, macOS, ARM64, macos-image-secondary]
+    outputs:
+      marker_attempt: ${{ steps.verify.outputs.marker_attempt }}
     timeout-minutes: 180
     defaults:
       run:
@@ -72,6 +74,7 @@ jobs:
             --request "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --miso "$(command -v miso)" \
             --miso-sha256 "d56293f4673f17d6ed35a725ff7a893fd62e6e75be7026cad4f6d0d3e0be0154" \
             --receipt-path "$RUNNER_TEMP/final-base-receipt-path"
+          printf 'marker_attempt=%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           printf 'receipt=%s\n' "$(cat "$RUNNER_TEMP/final-base-receipt-path")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
@@ -79,3 +82,13 @@ jobs:
           path: ${{ steps.verify.outputs.receipt }}
           if-no-files-found: error
           retention-days: 30
+
+  accept:
+    needs: finalize
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    uses: ./.github/workflows/accept-final-base.yml
+    with:
+      marker_attempt: ${{ needs.finalize.outputs.marker_attempt }}
