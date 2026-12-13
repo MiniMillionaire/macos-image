@@ -81,6 +81,16 @@ def run_guest(job, prepared, app, miso, toolsha):
         require(file_hash(rooted(image, name)) == expected, "Stopped source preparation changed")
     revision = subprocess.check_output(["git","-C",ROOT,"rev-parse","HEAD"],text=True).strip()
     require(re.fullmatch(r"[a-f0-9]{40}", revision), "Missing construction revision")
+    migration_root = job / "policy-migration"
+    command("/bin/bash",ROOT / "ci/remove-inherited-screen-policy.sh", prepared["target"]["version"], image, migration_root)
+    migration = rooted(migration_root, "screen-policy-migration.json")
+    doc = apps.upstream.read_json(migration)
+    require(doc["target"] == prepared["target"] and all(doc[key] is True for key in
+            ("projectScreenRecordingGrantRemoved","otherPolicyPreserved","readonlyVerified")) and
+            re.fullmatch(r"[a-f0-9]{64}",doc["beforeSHA256"]) and re.fullmatch(r"[a-f0-9]{64}",doc["afterSHA256"]) and
+            doc["beforeSHA256"] != doc["afterSHA256"] and uuid.UUID(doc["dataVolumeUUID"]),
+            "Missing verified project screen-policy removal")
+    shutil.copyfile(migration, evidence / "screen-policy-migration.json")
     shared = job / "guest-inputs"
     shared.mkdir()
     shutil.copytree(job / "inputs", shared / "inputs")
@@ -88,7 +98,8 @@ def run_guest(job, prepared, app, miso, toolsha):
         shutil.copyfile(HERE / name, shared / name)
     shutil.copyfile(miso, shared / "miso")
     (shared / "miso.sha256").write_text(toolsha + "\n")
-    apps.upstream.write_result(shared / "binding.json", prepared)
+    shutil.copyfile(migration, shared / "screen-policy-migration.json")
+    apps.upstream.write_result(shared / "binding.json", dict(prepared, inheritedPolicyMigrationSHA256=file_hash(migration)))
     config = apps.upstream.read_json(ROOT / "config/miso" / prepared["target"]["version"] / "image.json")
     env = dict(os.environ, TART_HOME=str(work), TART_NO_AUTO_PRUNE="1", GUEST_PASSWORD=config["password"])
     tart = shutil.which("tart")
@@ -99,12 +110,14 @@ def run_guest(job, prepared, app, miso, toolsha):
     session, stages = verify(job / "guest", prepared)
     require(session not in (app["result"]["factoryBootSession"], app["result"]["coldBootSession"]),
             "Finalization reused an earlier boot")
+    security = apps.upstream.read_json(rooted(job / "guest", "security.json"))
+    require(security["inheritedPolicyMigrationSHA256"] == file_hash(migration), "Stock policy migration evidence changed")
     for stage in STAGES:
         shutil.copyfile(job / "guest" / (stage + ".json"), evidence / (stage + ".json"))
     proof = {"schemaVersion":1,"stage":"base-final","variant":"base","target":prepared["target"],
              "baseSecurityProfile":PROFILE,"vmStarted":True,"source":prepared["source"],"stages":stages,
              "bootSession":session,"finalStopped":True,"misoSHA256":toolsha,"revision":revision,
-             "implementationSHA256":implementation()}
+             "implementationSHA256":implementation(), "inheritedPolicyMigrationSHA256":file_hash(migration)}
     apps.upstream.write_result(evidence / "construction.json", proof)
     before = {name:list(stamp(image / name)[1:]) for name in prepared["files"]}
     apps.upstream.write_result(job / "guest-complete.json", {"source":prepared["source"],"stoppedFiles":before,

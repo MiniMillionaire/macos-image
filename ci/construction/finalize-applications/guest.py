@@ -54,14 +54,28 @@ def finalize(scratch, out, shared):
     (out / "boot-session").write_text(session + "\n")
     sip, auth = protections()
     print("Verified stock SIP and authenticated root", flush=True)
-    safari = run(["/usr/bin/sudo", "-n", "/usr/bin/safaridriver", "--enable"], timeout=45, check=False)
-    run(["/usr/bin/sudo", "-n", "/usr/bin/tmutil", "disable"], timeout=45)
+    migration = read(shared / "screen-policy-migration.json")
+    migration_hash = digest(shared / "screen-policy-migration.json")
+    verify(migration_hash == prepared["inheritedPolicyMigrationSHA256"] and migration["target"] == target and
+           all(migration[key] is True for key in ("projectScreenRecordingGrantRemoved","otherPolicyPreserved","readonlyVerified")),
+           "Missing verified project policy removal")
+    enabled = run(["/usr/bin/defaults", "read", "com.apple.Safari", "AllowRemoteAutomation"], check=False)
+    safari_exit = None
+    if enabled.stdout.strip() != "1":
+        try:
+            safari_exit = run(["/usr/bin/sudo", "-n", "/usr/bin/safaridriver", "--enable"], timeout=45, check=False).returncode
+        except subprocess.TimeoutExpired:
+            safari_exit = 124
+    backup = run(["/usr/bin/defaults", "read", "/Library/Preferences/com.apple.TimeMachine", "AutoBackup"], check=False)
+    if backup.stdout.strip() != "0":
+        run(["/usr/bin/sudo", "-n", "/usr/bin/tmutil", "disable"], timeout=45)
     verify(text("/usr/bin/defaults", "read", "/Library/Preferences/com.apple.TimeMachine", "AutoBackup") == "0",
            "Time Machine did not confirm automatic backup is disabled")
     security = {"schemaVersion":1, "stage":"security", "baseSecurityProfile":"stock-protections-no-screen-recording",
                 "target":target, "bootSession":session, "sipEnabled":True, "authenticatedRootEnabled":True,
                 "sipStatus":sip, "authenticatedRootStatus":auth, "screenRecordingPregrantApplied":False,
-                "safariWebDriverEnabled":safari.returncode == 0, "safariWebDriverExit":safari.returncode,
+                "inheritedPolicyMigrationSHA256":migration_hash,
+                "safariWebDriverEnabled":enabled.stdout.strip() == "1" or safari_exit == 0, "safariWebDriverExit":safari_exit,
                 "timeMachineAutoBackup":False, "sourceApplicationCheckpointSHA256":prepared["source"]["applicationCheckpointSHA256"]}
     save(out / "security.json", security)
     prior = out / "security.json"
