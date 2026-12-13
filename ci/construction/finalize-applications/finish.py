@@ -20,13 +20,31 @@ ROOT = HERE.parents[2]
 STAGES = ("security", "settings", "certificates", "cleanup")
 
 
-def implementation():
+def implementation(revision=None):
     sha = hashlib.sha256()
     tools = [ROOT / p for p in ("ci/remove-inherited-screen-policy.sh", "ci/stock-policy-migration.py",
                                 "ci/acceptance/stock-privacy.py", "ci/acceptance/helpers/time-machine-state.py", "ci/checkpoint-builder.sh", "ci/shrink-isolated-image.sh")]
     for path in sorted((*HERE.glob("*.py"), HERE / "guest-stage.sh", apps.BOTTLES / "factory_vm.py", *tools)):
-        sha.update(path.name.encode() + b"\0" + bytes.fromhex(file_hash(path)))
+        if revision is None:
+            digest = bytes.fromhex(file_hash(path))
+        else:
+            content = subprocess.check_output(["git", "-C", ROOT, "show", f"{revision}:{path.relative_to(ROOT)}"])
+            digest = hashlib.sha256(content).digest()
+        sha.update(path.name.encode() + b"\0" + digest)
     return sha.hexdigest()
+
+
+def retained_implementation(result):
+    active = implementation()
+    if result["implementationSHA256"] == active:
+        return True
+    approved = apps.upstream.read_json(HERE / "reviewed-predecessor.json")
+    if (result["revision"], result["implementationSHA256"], active) != (
+            approved["revision"], approved["implementationSHA256"], approved["compatibleImplementationSHA256"]):
+        return False
+    revision = approved["revision"]
+    return (subprocess.run(["git", "-C", ROOT, "merge-base", "--is-ancestor", revision, "HEAD"]).returncode == 0 and
+            implementation(revision) == result["implementationSHA256"])
 
 
 def verify(evidence, prepared):
@@ -55,7 +73,7 @@ def checked_final(slot, marker, identity, miso, toolsha):
     require(re.fullmatch(r"(?:local-)?[1-9][0-9]*-[1-9][0-9]*",record["request"]) and
             record["source"] == identity and record["result"]["source"] == identity and
             record["result"]["misoSHA256"] == toolsha == file_hash(miso) and
-            record["result"]["implementationSHA256"] == implementation(), "Retained final candidate differs")
+            retained_implementation(record["result"]), "Retained final candidate differs")
     job = rooted(slot, record["request"])
     evidence = rooted(job, "evidence")
     report = apps.upstream.read_json(rooted(evidence, "publication.json"))

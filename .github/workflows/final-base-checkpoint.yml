@@ -50,6 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: cocoa-xu/miso@eecf51a45364cca89d0e4e0991c5dd984f13548e
         with:

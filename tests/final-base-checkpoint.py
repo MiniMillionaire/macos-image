@@ -41,6 +41,25 @@ class FinalBaseTest(unittest.TestCase):
             p.write_text(json.dumps(doc))
             prev = finish.file_hash(p)
 
+    def test_reviewed_predecessor_requires_both_exact_implementations_and_the_original_revision(self):
+        approved = json.loads((finish.HERE / "reviewed-predecessor.json").read_text())
+        proof = dict(revision=approved["revision"], implementationSHA256=approved["implementationSHA256"])
+        current = approved["compatibleImplementationSHA256"]
+        with patch.object(finish, "implementation", side_effect=[current, proof["implementationSHA256"]]), \
+                patch.object(finish.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+            self.assertTrue(finish.retained_implementation(proof))
+        with patch.object(finish, "implementation", return_value=current):
+            self.assertFalse(finish.retained_implementation(dict(proof, revision="0" * 40)))
+            self.assertFalse(finish.retained_implementation(dict(proof, implementationSHA256="0" * 64)))
+        with patch.object(finish, "implementation", return_value="0" * 64):
+            self.assertFalse(finish.retained_implementation(proof))
+        with patch.object(finish, "implementation", side_effect=[current, "0" * 64]), \
+                patch.object(finish.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+            self.assertFalse(finish.retained_implementation(proof))
+        with patch.object(finish, "implementation", return_value=current), \
+                patch.object(finish.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)):
+            self.assertFalse(finish.retained_implementation(proof))
+
     def test_keeps_one_boot_and_all_stage_hashes(self):
         session, hashes = finish.verify(self.path, self.prepared)
         self.assertEqual(session, self.session)
