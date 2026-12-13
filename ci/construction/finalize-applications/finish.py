@@ -21,7 +21,9 @@ STAGES = ("security", "settings", "certificates", "cleanup")
 
 def implementation():
     sha = hashlib.sha256()
-    for path in sorted((*HERE.glob("*.py"), HERE / "guest-stage.sh", apps.BOTTLES / "factory_vm.py")):
+    tools = [ROOT / p for p in ("ci/remove-inherited-screen-policy.sh", "ci/stock-policy-migration.py",
+                                "ci/acceptance/stock-privacy.py", "ci/checkpoint-builder.sh", "ci/shrink-isolated-image.sh")]
+    for path in sorted((*HERE.glob("*.py"), HERE / "guest-stage.sh", apps.BOTTLES / "factory_vm.py", *tools)):
         sha.update(path.name.encode() + b"\0" + bytes.fromhex(file_hash(path)))
     return sha.hexdigest()
 
@@ -71,6 +73,28 @@ def checked_final(slot, marker, identity, miso, toolsha):
     command("/bin/bash",ROOT / "ci/shrink-image.sh","--check",image,evidence / "disk-shrink.json")
 
 
+def migrate_policy(job, prepared):
+    image = rooted(job, "tart/vms/base")
+    migration_root = job / "policy-migration"
+    marker = job / "policy-complete.json"
+    if not marker.exists():
+        for name, expected in prepared["files"].items():
+            require(file_hash(rooted(image, name)) == expected, "Stopped source preparation changed")
+        command("/bin/bash", ROOT / "ci/remove-inherited-screen-policy.sh", prepared["target"]["version"], image, migration_root)
+        migration = rooted(migration_root, "screen-policy-migration.json")
+        require(verified_migration(apps.upstream.read_json(migration), prepared["target"]), "Missing verified project policy removal")
+        shutil.copyfile(migration, job / "evidence/screen-policy-migration.json")
+        apps.upstream.write_result(marker, {"source":prepared["source"],"sha256":file_hash(migration),
+                                   "files":{k:list(stamp(rooted(image,k))[1:]) for k in prepared["files"]}})
+    saved = apps.upstream.read_json(marker)
+    migration = rooted(job, "evidence/screen-policy-migration.json")
+    require(saved["source"] == prepared["source"] and saved["sha256"] == file_hash(migration) and
+            verified_migration(apps.upstream.read_json(migration), prepared["target"]) and
+            all(list(stamp(rooted(image, k))[1:]) == saved["files"][k] for k in prepared["files"]),
+            "Stopped policy or guest disk changed before boot")
+    return migration
+
+
 def run_guest(job, prepared, app, miso, toolsha):
     require(file_hash(miso) == toolsha, "Unexpected finalizer MISO binary")
     pin = apps.BOTTLES / "guest-public-key.py"
@@ -78,16 +102,9 @@ def run_guest(job, prepared, app, miso, toolsha):
     work = job / "tart"
     image = work / "vms/base"
     evidence = job / "evidence"
-    for name, expected in prepared["files"].items():
-        require(file_hash(rooted(image, name)) == expected, "Stopped source preparation changed")
     revision = subprocess.check_output(["git","-C",ROOT,"rev-parse","HEAD"],text=True).strip()
     require(re.fullmatch(r"[a-f0-9]{40}", revision), "Missing construction revision")
-    migration_root = job / "policy-migration"
-    command("/bin/bash",ROOT / "ci/remove-inherited-screen-policy.sh", prepared["target"]["version"], image, migration_root)
-    migration = rooted(migration_root, "screen-policy-migration.json")
-    doc = apps.upstream.read_json(migration)
-    require(verified_migration(doc, prepared["target"]), "Missing verified project screen-policy removal")
-    shutil.copyfile(migration, evidence / "screen-policy-migration.json")
+    migration = migrate_policy(job, prepared)
     shared = job / "guest-inputs"
     shared.mkdir()
     shutil.copytree(job / "inputs", shared / "inputs")

@@ -20,6 +20,7 @@ def main():
     parser.add_argument("--runs-directory", required=True, type=Path)
     phase = parser.add_mutually_exclusive_group()
     phase.add_argument("--prepare-only", action="store_true")
+    phase.add_argument("--through-policy", action="store_true")
     phase.add_argument("--through-guest", action="store_true")
     parser.add_argument("--miso", type=Path)
     parser.add_argument("--miso-sha256")
@@ -53,6 +54,10 @@ def main():
             prepared = prepare(job, producer, bottle, app, identity, data)
         if args.prepare_only:
             print(record)
+            return
+        if args.through_policy:
+            from finish import migrate_policy
+            print(migrate_policy(job, prepared))
             return
         require(args.miso and args.receipt_path and re.fullmatch(r"[a-f0-9]{64}", args.miso_sha256 or ""), "Finalization requires the release CLI and a receipt destination")
         from finish import complete
