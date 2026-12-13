@@ -201,4 +201,33 @@ unset PARENT_DIGEST
 export PARENT_RUN=321
 export GITHUB_RUN_ID=791 TARGET_VARIANT=vanilla
 reject build
+export GITHUB_RUN_ID=793 TARGET_VARIANT=xcode XCODE_VERSION=27.2 XCODE_FLAVOR=slim
+unset REQUIRE_PRIVILEGED_INSPECTION
+profile="$fixture/config/miso/test/profile.json"
+jq '.nativeBase = "ghcr.io/minimillionaire/test-base:26.6" |
+  .baseSecurityProfile = "stock-protections-no-screen-recording"' "$profile" > "$profile.tmp"
+mv "$profile.tmp" "$profile"
+export PARENT_DIGEST=sha256:$(printf '%064d' 3)
+reject build
+unset PARENT_RUN PARENT_DIGEST
+reject build
+export PARENT_DIGEST=sha256:$(printf '%064d' 3)
+cat > "$fixture/ci/native-xcode.sh" <<'SCRIPT'
+#!/bin/bash
+set -eu
+[[ -z ${MISO_ROOT_COMMAND:-} ]]
+/bin/bash "$FIXTURE/ci/offline-image.sh" export
+jq -n --arg digest "${FIXTURE_PARENT_DIGEST:-$PARENT_DIGEST}" '
+  {baseSecurityProfile:"stock-protections-no-screen-recording",
+   parentReference:("ghcr.io/minimillionaire/test-base@" + $digest)}' \
+  > "$RUNNER_TEMP/offline-evidence/xcode/protected-parent.json"
+SCRIPT
+export FIXTURE_PARENT_DIGEST=sha256:$(printf '%064d' 4)
+reject build
+unset FIXTURE_PARENT_DIGEST
+release build
+stock_receipt="$HOME/.local/share/macos-image/releases/$GITHUB_RUN_ID/evidence/construction/xcode/publication.json"
+jq -e --arg digest "$PARENT_DIGEST" '.vmStarted and
+  .baseSecurityProfile == "stock-protections-no-screen-recording" and
+  .parentReference == ("ghcr.io/minimillionaire/test-base@" + $digest)' "$stock_receipt" >/dev/null
 printf 'PASS: failures stop, completed stages resume, changed inputs reject, active disks survive cleanup, pinned parents skip redundant construction, and RC publication stays prerelease.\n'

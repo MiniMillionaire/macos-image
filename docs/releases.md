@@ -6,7 +6,8 @@ Run **Build and release macOS image** from `main` as the trusted repository acto
 Choose the macOS profile, `vanilla`, `base`, or `xcode`, and the configured Xcode
 version and flavor when applicable. Set `publish: false` to construct and accept
 without changing registry tags. The job uses the existing self-hosted Apple
-silicon runner and its authorized `MISO_ROOT_COMMAND`. Packer with the pinned
+silicon runner. Profiles requiring privileged host construction use its authorized
+`MISO_ROOT_COMMAND`. Packer with the pinned
 Tart plugin, Go, Tart, Xcode command-line tools and Homebrew OpenSSL must be
 available on that runner. `XCODE_BASE_URL` remains a repository secret.
 
@@ -20,7 +21,14 @@ Validate the change on a disposable clone, then run construction and the two
 independent acceptance boots in CI. A successful diagnostic boot covers only the
 step it tested.
 
-For an IPSW-based derivative, `parent_run_id` can reuse an existing offline build
+For Xcode on macOS 26.6 (25G72) or 26.6.1 (25G76), pass the published Base
+manifest digest as `parent_digest` and leave `parent_run_id` empty. The release
+checks the Base version, build and security profile against the registry.
+The enrolled builder handles offline disk operations. Slim applies the recipe's
+optional service and indexing settings to a separate Base copy before Xcode
+installation. Both flavors inherit the parent's Gatekeeper settings.
+
+For other IPSW-based derivatives, `parent_run_id` can reuse an existing offline build
 whose matching evidence artifact remains available. Base uses a Vanilla parent;
 Xcode uses a Base parent. Parent identity and provenance use the existing import
 checks, and successful construction retains the imported parent cache. Leave it

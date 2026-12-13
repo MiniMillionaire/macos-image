@@ -31,7 +31,15 @@ export LOCAL_PUBLICATION="release-$GITHUB_RUN_ID"
 method=$(jq -er 'if .ipsw then "offline" elif .updateProfile then "update" else error("No automated construction route") end' "$profile")
 export PARENT_RUN=${PARENT_RUN:-}
 export PARENT_DIGEST=${PARENT_DIGEST:-}
-if [[ -n "$PARENT_DIGEST" ]]; then
+stock_xcode=false
+if [[ "$TARGET_VARIANT" == xcode && $(jq -r '.baseSecurityProfile // ""' "$profile") == stock-protections-no-screen-recording ]]; then
+  [[ -z "$PARENT_RUN" && "$PARENT_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+    echo 'Protected Xcode requires the published Base digest and no offline parent run.' >&2
+    exit 1
+  }
+  stock_xcode=true
+  unset MISO_ROOT_COMMAND
+elif [[ -n "$PARENT_DIGEST" ]]; then
   [[ -n "$PARENT_RUN" && "$PARENT_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
 fi
 if [[ -n "$PARENT_RUN" ]]; then
@@ -54,7 +62,11 @@ fi
 
 snapshot() { stat -f '%i %z %b %.9Fm %.9Fc' "$1/"{disk.img,nvram.bin,config.json}; }
 privilege_command=(sudo -n)
-if [[ -n ${MISO_ROOT_COMMAND:-} ]]; then privilege_command=("$MISO_ROOT_COMMAND"); fi
+if [[ "$stock_xcode" == true ]]; then
+  privilege_command=(/usr/bin/env)
+elif [[ -n ${MISO_ROOT_COMMAND:-} ]]; then
+  privilege_command=("$MISO_ROOT_COMMAND")
+fi
 privileged() { "${privilege_command[@]}" "$@"; }
 
 require_closed() {
@@ -139,14 +151,20 @@ build() {
     construction=true
     components=$(cat "$evidence/native-components/native-components.json")
   fi
-  jq -n --argjson target "$(jq .target "$profile")" --arg profile "$IMAGE_PROFILE" \
+  local parent=null
+  if [[ "$stock_xcode" == true ]]; then
+    parent=$(jq -e -c --arg digest "$PARENT_DIGEST" --arg repository "$(jq -er .repository "$profile")-base" '
+      select(.baseSecurityProfile == "stock-protections-no-screen-recording" and
+             .parentReference == ($repository + "@" + $digest))' "$evidence/protected-parent.json")
+  fi
+  jq -n --argjson protectedParent "$parent" --argjson target "$(jq .target "$profile")" --arg profile "$IMAGE_PROFILE" \
     --argjson publication "$identity" --arg variant "$TARGET_VARIANT" --arg revision "$GITHUB_SHA" \
     --arg xcode "${XCODE_VERSION:-}" --arg flavor "${XCODE_FLAVOR:-full}" \
     --argjson started "$construction" --argjson components "$components" \
     --slurpfile shrink "$evidence/disk-shrink.json" \
     '{target:$target,profile:$profile,publication:$publication,variant:$variant,revision:$revision,
       vmStarted:$started,runtimeVerified:false,diskShrink:$shrink[0],componentInstallation:$components,
-      xcodeVersion:$xcode,xcodeFlavor:$flavor}' > "$evidence/publication.json"
+      xcodeVersion:$xcode,xcodeFlavor:$flavor} + ($protectedParent // {})' > "$evidence/publication.json"
   snapshot "$work/images/$TARGET_VARIANT" > "$state/construction-state.txt.pending"
   mv "$state/construction-state.txt.pending" "$state/construction-state.txt"
 }

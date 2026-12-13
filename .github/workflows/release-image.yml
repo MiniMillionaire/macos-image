@@ -27,7 +27,7 @@ on:
         type: string
         default: ''
       parent_digest:
-        description: Expected OCI manifest digest from parent acceptance (optional)
+        description: Accepted parent OCI digest (required for protected Xcode images)
         type: string
         default: ''
       publish:
@@ -70,7 +70,9 @@ jobs:
       XCODE_FLAVOR: ${{ inputs.xcode_flavor }}
       PARENT_RUN: ${{ inputs.parent_run_id }}
       PARENT_DIGEST: ${{ inputs.parent_digest }}
-      MISO_VERSION: 0.5.27
+      MISO_VERSION: >-
+        ${{ inputs.image_type == 'xcode' && (inputs.macos_version == '26.6' || inputs.macos_version == '26.6.1') &&
+        (inputs.xcode_flavor == 'slim' && '0.5.31' || '0.5.29') || '0.5.27' }}
       MISO_TRANSFER_CONCURRENCY: ${{ vars.MISO_TRANSFER_CONCURRENCY || '8' }}
       MISO_ROOT_COMMAND: ${{ vars.MISO_ROOT_COMMAND }}
       IMAGE_STORAGE_DIRECTORY: ${{ inputs.storage_directory || vars.IMAGE_STORAGE_DIRECTORY }}
@@ -83,7 +85,7 @@ jobs:
           persist-credentials: false
       - uses: cocoa-xu/miso@v0.5.27
         with:
-          version: 0.5.27
+          version: ${{ env.MISO_VERSION }}
           xcode-base-url: ${{ inputs.image_type == 'xcode' && secrets.XCODE_BASE_URL || '' }}
       - uses: oras-project/setup-oras@v2
         with:

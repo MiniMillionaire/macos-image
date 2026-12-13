@@ -58,6 +58,15 @@ on:
       - ci/published-parent.py
       - tests/published-parent.py
       - ci/offline-profile.sh
+      - ci/native-xcode.sh
+      - ci/prepare-protected-xcode.sh
+      - ci/guest-xcode-slim.sh
+      - ci/grow-protected-xcode.sh
+      - ci/copy-policy-image.py
+      - tests/copy-policy-image.py
+      - ci/grow-tart-image.py
+      - ci/shrink-isolated-image.sh
+      - tests/grow-tart-image.py
       - ci/release-image.sh
       - config/miso/26.6/base.json
       - config/miso/26.6/profile.json
@@ -90,6 +99,8 @@ jobs:
       - run: python3 tests/guest-software.py
       - run: /bin/bash tests/checkpoint-carrier.sh
       - run: /bin/bash tests/release-image.sh
+      - run: /usr/bin/python3 tests/copy-policy-image.py
+      - run: /usr/bin/python3 tests/grow-tart-image.py
       - run: /bin/bash tests/acceptance-guards.sh
       - run: /bin/bash tests/bootstrap-runtime.sh
       - run: /bin/bash tests/acceptance-no-screen-capture.sh
