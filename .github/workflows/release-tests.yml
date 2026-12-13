@@ -16,6 +16,8 @@ on:
       - ci/acceptance/helpers/accessibility-layout.sh
       - ci/acceptance/run.sh
       - ci/acceptance/tools.sh
+      - ci/construction/bottle-layer/**
+      - tests/bottle-layer.py
       - ci/construction/prepare-upgraded.sh
       - scripts/guest/verify-image.sh
       - scripts/configure-screen-sharing-policy.py
@@ -57,6 +59,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - run: python3 tests/bottle-layer.py
       - run: /bin/bash tests/release-image.sh
       - run: /bin/bash tests/acceptance-guards.sh
       - run: /bin/bash tests/bootstrap-runtime.sh
