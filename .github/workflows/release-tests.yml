@@ -7,6 +7,7 @@ on:
       - .github/workflows/accept-offline-image.yml
       - .github/workflows/miso-bootstrap-regression.yml
       - .github/workflows/bottle-checkpoint.yml
+      - .github/workflows/application-checkpoint.yml
       - .github/workflows/bootstrap-checkpoint.yml
       - .github/workflows/offline-image.yml
       - .github/workflows/offline-release-continuation.yml

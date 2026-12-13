@@ -17,6 +17,7 @@ spec = importlib.util.spec_from_file_location("guest_build", LOCATION/"run.py")
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 from stages import copy_checkout
+import consume
 
 
 class GuestSoftwareTests(unittest.TestCase):
@@ -99,6 +100,49 @@ class GuestSoftwareTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "GCM result"):
                     runner.install_stage(app, recipe, plan, root, file, record, "miso", {}, session)
                 self.assertFalse((app.output/"result.json").exists())
+
+    def test_application_checkpoint_reuse_and_tampering(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            binding = {"checkpointSHA256":"1"*64, "implementationSHA256":"2"*64}
+            def build(job):
+                for subdir in ("share","factory","cold"):
+                    (job/subdir).mkdir()
+                (job/"share/workspace.sparseimage").write_bytes(b"carrier")
+                (job/"cold/runtime.json").write_text("{}")
+                for stage in consume.STAGES:
+                    (job/"factory"/(stage+".json")).write_text(stage)
+                return {"carrierStamp":list(consume.stamp(job/"share/workspace.sparseimage")[1:]),
+                        "coldRuntimeSHA256":consume.file_hash(job/"cold/runtime.json"),
+                        "stages":{s:consume.file_hash(job/"factory"/(s+".json")) for s in consume.STAGES}}
+            marker = consume.continue_once(root, "local-100-1", binding, False, build)
+            duplicate = lambda job: self.fail("Duplicated a completed build")
+            self.assertEqual(consume.continue_once(root, "101-1", binding, False, duplicate), marker)
+            for field in ("checkpointSHA256","implementationSHA256"):
+                with self.assertRaises(ValueError):
+                    consume.continue_once(root, "102-1", dict(binding, **{field:"3"*64}), False, duplicate)
+            (marker.parent/"local-100-1/cold/runtime.json").write_text("changed")
+            with self.assertRaises(ValueError):
+                consume.continue_once(root, "103-1", binding, False, duplicate)
+
+    def test_incomplete_application_requires_explicit_replay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            (root/"applications/101-1").mkdir(parents=True)
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                consume.continue_once(root, "102-1", {}, False, lambda job: self.fail("Unexpected rebuild"))
+
+    def test_bottle_producer_event_is_bound(self):
+        run = {"id":11,"run_attempt":2,"path":".github/workflows/bottle-checkpoint.yml","event":"workflow_run",
+               "head_branch":"main","repository":{"full_name":"MiniMillionaire/macos-image"},
+               "head_repository":{"full_name":"MiniMillionaire/macos-image"},"status":"completed","conclusion":"success",
+               "actor":{"login":"cocoa-xu"},"triggering_actor":{"login":"cocoa-xu"},"head_sha":"a"*40}
+        check = lambda r: consume.upstream.check_run(r, 11, 2, "cocoa-xu", run["path"], ("workflow_run","workflow_dispatch"))
+        check(run)
+        for change in ({"path":".github/workflows/pull-request.yml"},{"event":"pull_request"},{"conclusion":"failure"},
+                       {"run_attempt":1},{"head_branch":"topic"},{"triggering_actor":{"login":"another"}}):
+            with self.assertRaises(ValueError):
+                check(dict(run, **change))
 
     @unittest.skipUnless(sys.platform == "darwin", "Mac symlink mode semantics")
     def test_authenticated_tap_alias_modes(self):

@@ -13,3 +13,10 @@ Disconnect the disposable factory's network before starting. Start the job throu
 ```
 
 Follow `ruby` with `packages`, `taps`, and `gcm`, each with a new output directory. GCM requires a pinned, published MISO release that provides `base gcm install-guest`. MISO 0.5.27 lacks this command. Enable GCM after verifying the command in 0.5.28 or another published release. On a failed installation, retain the failed output and retry on a disposable clone of the preceding verified checkpoint. The guest receipt records application-stage results. Promotion still requires the separate image construction and cold acceptance stages.
+
+
+## Unattended continuation
+
+A successful **Verify stopped Base bottles** run triggers **Verify Base application stages** on the same serialized macOS runner. The consumer verifies the producer attempt and GitHub artifact digest, compares the retained checkpoint and carrier stamp, and clones the stopped carrier on APFS. It verifies the recipe in the carrier, runs the application stages in the disconnected factory and cold-boots an independent clone for runtime checks. The original 03 stays stopped.
+
+The runner retains the factory and stage and runtime receipts under the bottle producer's `applications/` directory. GitHub receives the small `applications-<run>-<attempt>` receipt. Repeated deliveries validate the completed result at the same checkpoint. For an incomplete attempt, dispatch **Verify Base application stages** with the successful bottle run ID and attempt to build a fresh clone.

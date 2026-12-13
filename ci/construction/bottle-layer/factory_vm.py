@@ -59,7 +59,7 @@ def host_pin(disk, helper, directory, process):
     raise ValueError("Guest did not persist an SSH host key")
 
 
-def boot_stage(tart, env, vm, disk, pin_helper, shared, evidence, mode):
+def boot_stage(tart, env, vm, disk, pin_helper, shared, evidence, mode, *, self_shutdown=False, files=None):
     evidence.mkdir()
     guest_output = Path(tempfile.mkdtemp(prefix="guest-output-", dir=evidence.parent))
     with (evidence / "boot.log").open("xb") as log:
@@ -100,19 +100,27 @@ def boot_stage(tart, env, vm, disk, pin_helper, shared, evidence, mode):
                 else:
                     raise ValueError("Pinned SSH login unavailable")
                 remote = "/bin/bash '/Volumes/My Shared Files/bottle-inputs/guest-stage.sh' " + mode
+                if self_shutdown:
+                    remote = ("nohup " + remote + " </dev/null >'/Volumes/My Shared Files/bottle-evidence/guest.log' 2>&1 &")
                 with (evidence / "guest.log").open("xb") as guest_log:
                     command(*ssh, remote, env=ssh_env, stdin=subprocess.DEVNULL, stdout=guest_log, stderr=subprocess.STDOUT, timeout=3600)
-                shutdown = subprocess.run(ssh + ["/usr/bin/sudo -n /sbin/shutdown -h now"], env=ssh_env, stdin=subprocess.DEVNULL,
-                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
-                require(shutdown.returncode in (0, 255), "Guest shutdown failed")
-                process.wait(timeout=180)
+                if self_shutdown:
+                    process.wait(timeout=5400)
+                    with regular_input(guest_output / "exit") as stream:
+                        require(stream.read(8) == b"0\n", "Offline application worker failed")
+                else:
+                    shutdown = subprocess.run(ssh + ["/usr/bin/sudo -n /sbin/shutdown -h now"], env=ssh_env, stdin=subprocess.DEVNULL,
+                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
+                    require(shutdown.returncode in (0, 255), "Guest shutdown failed")
+                    process.wait(timeout=180)
         finally:
             state = stop(tart, env, vm, process)
             (evidence / "stopped.json").write_text(json.dumps(state) + "\n")
 
-    files = ["verify-runtime.json", "runtime-journal.json", "postinstall.json", "data.plist", "boot-session"]
-    if mode == "factory":
-        files += ["install-guest.json", "install-journal.json"]
+    if files is None:
+        files = ["verify-runtime.json", "runtime-journal.json", "postinstall.json", "data.plist", "boot-session"]
+        if mode == "factory":
+            files += ["install-guest.json", "install-journal.json"]
     for name in files:
         with regular_input(guest_output / name) as stream:
             size = os.fstat(stream.fileno()).st_size

@@ -1,0 +1,89 @@
+name: Verify Base application stages
+
+on:
+  workflow_run:
+    workflows: [Verify stopped Base bottles]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bottle_run:
+        description: Successful bottle checkpoint workflow run ID
+        required: true
+        type: string
+      bottle_attempt:
+        description: Successful bottle checkpoint workflow attempt
+        required: true
+        default: '1'
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  applications:
+    if: >-
+      github.repository == 'MiniMillionaire/macos-image' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+      github.triggering_actor == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.path == '.github/workflows/bottle-checkpoint.yml' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
+        (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.event == 'workflow_run') &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.actor.login == (vars.TRUSTED_ACTOR || 'cocoa-xu') &&
+        github.event.workflow_run.triggering_actor.login == (vars.TRUSTED_ACTOR || 'cocoa-xu')))
+    concurrency:
+      group: m5-image-acceptance
+      queue: max
+      cancel-in-progress: false
+    runs-on: [self-hosted, macOS, ARM64, macos-image-secondary]
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: cocoa-xu/miso
+          ref: 45ce4c840bb7731a3f10f23be13d8f1cfedc9082
+          path: miso-source
+          persist-credentials: false
+      - uses: cocoa-xu/miso@45ce4c840bb7731a3f10f23be13d8f1cfedc9082
+        with:
+          version: 0.5.28
+      - name: Build and cold-verify the pinned guest applications
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ github.event.workflow_run.id || inputs.bottle_run }}
+          SOURCE_ATTEMPT: ${{ github.event.workflow_run.run_attempt || inputs.bottle_attempt }}
+          TRUSTED_ACTOR: ${{ vars.TRUSTED_ACTOR || 'cocoa-xu' }}
+          IMAGE_STORAGE_DIRECTORY: ${{ vars.IMAGE_STORAGE_DIRECTORY }}
+          IMAGE_BOOTSTRAP_CHECKPOINT: 'true'
+        run: |
+          set -euo pipefail
+          source ci/image-storage.sh
+          image_storage_paths
+          runs=$(dirname "$(dirname "$IMAGE_BUILD_WORKSPACE")")
+          [[ "$SOURCE_RUN" =~ ^[1-9][0-9]*$ && "$SOURCE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          set -- python3 -B ci/construction/guest-software/consume.py \
+            --runs-directory "$runs" --run "$SOURCE_RUN" --attempt "$SOURCE_ATTEMPT" \
+            --request "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --miso "$(command -v miso)" \
+            --ssh-pin-helper "$GITHUB_WORKSPACE/miso-source/Scripts/ci-bootstrap-pin.py" \
+            --receipt-path "$RUNNER_TEMP/application-receipt-path"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then set -- "$@" --retry-incomplete; fi
+          "$@"
+          printf 'receipt=%s\n' "$(cat "$RUNNER_TEMP/application-receipt-path")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: applications-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.verify.outputs.receipt }}
+          if-no-files-found: error
+          retention-days: 30

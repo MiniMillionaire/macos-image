@@ -27,20 +27,19 @@ def api(path):
     return subprocess.check_output(["gh", "api", f"repos/{REPOSITORY}/{path}"])
 
 
-def check_run(run, number, attempt, actor):
+def check_run(run, number, attempt, actor, workflow=WORKFLOW, events=("workflow_dispatch",)):
     require(run["id"] == number and run["run_attempt"] == attempt and
-            run["path"] == WORKFLOW and run["event"] == "workflow_dispatch" and
+            run["path"] == workflow and run["event"] in events and
             run["head_branch"] == "main" and run["repository"]["full_name"] == REPOSITORY and
             run["head_repository"]["full_name"] == REPOSITORY and
             run["status"] == "completed" and run["conclusion"] == "success" and
             run["actor"]["login"] == actor == run["triggering_actor"]["login"] and
-            re.fullmatch(r"[a-f0-9]{40}", run["head_sha"]), "Expected a successful trusted main bootstrap attempt")
+            re.fullmatch(r"[a-f0-9]{40}", run["head_sha"]), "Expected a successful trusted main workflow attempt")
 
 
-def checkpoint_bytes(run, profile):
+def artifact_bytes(run, names, member):
     matches = []
-    for candidate in ("26.6","26.6.1") if profile == "auto" else (profile,):
-        name = f"bootstrap-{candidate}-{run['id']}-{run['run_attempt']}"
+    for candidate, name in names:
         listing = json_bytes(api(f"actions/runs/{run['id']}/artifacts?name={name}"))
         items = [i for i in listing["artifacts"] if i["name"] == name]
         require(len(items) == listing["total_count"], "Ambiguous bootstrap artifact listing")
@@ -53,9 +52,15 @@ def checkpoint_bytes(run, profile):
     data = api(f"actions/artifacts/{artifact['id']}/zip")
     require("sha256:"+hashlib.sha256(data).hexdigest() == artifact["digest"], "Bootstrap artifact digest differs")
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        require(archive.namelist() == ["checkpoint.json"] and archive.infolist()[0].file_size < 16384,
+        require(archive.namelist() == [member] and archive.infolist()[0].file_size < 32768,
                 "Unexpected bootstrap artifact contents")
-        return archive.read("checkpoint.json"), artifact["id"], profile
+        return archive.read(member), artifact["id"], profile
+
+
+def checkpoint_bytes(run, profile):
+    profiles = ("26.6","26.6.1") if profile == "auto" else (profile,)
+    names = [(p, f"bootstrap-{p}-{run['id']}-{run['run_attempt']}") for p in profiles]
+    return artifact_bytes(run, names, "checkpoint.json")
 
 
 def check_handoff(receipt, run, profile, acceptance):
