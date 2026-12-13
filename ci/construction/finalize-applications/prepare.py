@@ -69,7 +69,8 @@ def prepare(job, producer, bottle, app, identity, data):
                 original = stamp(path)
                 if name == "disk.img":
                     with target.open("xb") as output:
-                        command("/bin/dd", "if=" + str(path), "bs=256k", "conv=sparse", stdout=output)
+                        output.truncate(original[2])
+                        command("/bin/dd", "if=" + str(path), "bs=256k", "conv=notrunc,sparse", stdout=output)
                 else:
                     command("/bin/cp", "-p", path, target)
                 require(not path.samefile(target) and stamp(path) == original and path.stat().st_size == target.stat().st_size,
