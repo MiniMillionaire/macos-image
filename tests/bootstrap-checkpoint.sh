@@ -82,7 +82,7 @@ esac
 MISO
 chmod 755 "$miso"
 export WORK="$work" TARGET="$target" FUNCTIONS="$fixture/record.sh"
-sed -n '/^record() {/,/^}/p' "$project/ci/offline-image.sh" > "$FUNCTIONS"
+sed -n '/^record() {/,/^}/p' "$project/ci/base-recipe.sh" > "$FUNCTIONS"
 source "$FUNCTIONS"
 source "$project/ci/offline-profile.sh"
 source "$project/ci/bootstrap-checkpoint.sh"
@@ -123,10 +123,20 @@ if [[ "$os_build" == 25G76 ]]; then
   mkdir -p "$IMAGE_CACHE_ROOT/base-software/$os_build"
   touch "$IMAGE_CACHE_ROOT/base-software/$os_build/preparation.json"
 fi
+checkpoint_with_builder() {
+  policy
+  base_recipe
+  privileged "$miso" base build --source "$work/vanilla" --recipe "$work/recipe.json" \
+    --inputs "$work" --output "$work/base" --through-bootstrap
+  checkpoint_handoff "$1" "877C903F-EF1E-428A-A63B-5A0D680AACDF"
+  require_detached
+  mv "$evidence/checkpoint.pending.json" "$evidence/checkpoint.json"
+  cp "$evidence/checkpoint.json" "$work/checkpoint.json"
+}
 bootstrap_checkpoint
-[[ $(paste -sd ',' "$fixture/stages") == prepare,import,policy,software,recipe,detached ]]
+[[ $(paste -sd ',' "$fixture/stages") == prepare,import,software,policy,recipe,detached ]]
 cmp "$work/checkpoint.json" "$evidence/checkpoint.json"
 jq -e --argjson target "$target" --arg digest "$PARENT_DIGEST" --argjson journal "$(record base/journal.json)" \
-  '.target == $target and .workspace == "runs/456-1/build" and .journal == $journal and
+  '.target == $target and .workspace == "runs/456-1/build" and .journal == $journal and .carrier.work == "work" and .carrier.path == "builder/share/workspace.sparseimage" and
    (.parent.reference | endswith("@" + $digest)) and .baseComplete == false and .vmStarted == false' \
   "$work/checkpoint.json" >/dev/null

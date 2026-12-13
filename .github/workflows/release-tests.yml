@@ -32,8 +32,13 @@ on:
       - ci/promote-offline-image.sh
       - ci/image-storage.sh
       - ci/bootstrap-checkpoint.sh
+      - ci/base-recipe.sh
+      - ci/checkpoint-builder.sh
+      - ci/checkpoint-carrier.sh
+      - ci/guest-bootstrap.sh
       - config/miso/26.6*/acceptance-vanilla.json
       - tests/bootstrap-checkpoint.sh
+      - tests/checkpoint-carrier.sh
       - ci/offline-image.sh
       - ci/published-parent.py
       - tests/published-parent.py
@@ -67,6 +72,7 @@ jobs:
           persist-credentials: false
       - run: python3 tests/bottle-layer.py
       - run: /bin/bash tests/bootstrap-checkpoint.sh
+      - run: /bin/bash tests/checkpoint-carrier.sh
       - run: /bin/bash tests/release-image.sh
       - run: /bin/bash tests/acceptance-guards.sh
       - run: /bin/bash tests/bootstrap-runtime.sh
