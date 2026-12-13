@@ -50,6 +50,13 @@ ensure_input_carrier() {
   fi
 }
 
+copy_checkpoint_software() {
+  local source=$1 destination=$2
+  mkdir "$destination"
+  (cd "$source" && /usr/bin/tar --format pax --no-mac-metadata --acls --xattrs --fflags -cf - .) |
+    (cd "$destination" && /usr/bin/tar --no-mac-metadata --acls --xattrs --fflags -xpf -)
+}
+
 checkpoint_with_builder() (
   local receipt=$1 job="$work/builder" cache_root="$IMAGE_CACHE_ROOT/bootstrap-carriers" file
   local cache="$cache_root/${PARENT_DIGEST#sha256:}" mount="$job/mount" attached=false volume_uuid
@@ -73,7 +80,10 @@ checkpoint_with_builder() (
   cmp "$work/vanilla/manifest.json" "$mount/work/vanilla/manifest.json"
   mkdir "$mount/work/bin" "$mount/work/evidence"
   cp "$miso" "$mount/work/bin/miso"
-  cp -R "$work/software" "$mount/work/software"
+  copy_checkpoint_software "$work/software" "$mount/work/software"
+  for file in bootstrap taps; do
+    "$miso" base archive verify "$mount/work/software/$file" > "$job/$file-archive.json"
+  done
   cp "$work/parent-publication.json" "$mount/work/"
   if [[ -f "$work/boot/journal.json" && -f "$work/policy-material/journal.json" ]]; then
     for file in boot policy-material; do

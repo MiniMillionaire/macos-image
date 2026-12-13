@@ -30,6 +30,22 @@ jq -e --arg ref "$reference" --arg sha "$imported" --arg state "$state" \
 cp -c "$cache/workspace.sparseimage" "$job/derivative.sparseimage"
 carrier_mount "$job/derivative.sparseimage" readwrite
 [[ $(ls -A "$mount/work") == vanilla && "$volume_uuid" == "$(jq -er .volumeUUID "$cache/identity.json")" ]]
+software="$job/software"
+mkdir -p "$software/bin"
+chmod 0755 "$software" "$software/bin"
+printf 'tool\n' > "$software/bin/tool"
+chmod 0751 "$software/bin/tool"
+printf 'data\n' > "$software/README"
+chmod 0644 "$software/README"
+ln -s bin/tool "$software/tool"
+chmod -h 0700 "$software/tool"
+copy_checkpoint_software "$software" "$mount/work/software"
+for path in . bin bin/tool README tool; do
+  [[ $(stat -f '%Lp' "$software/$path") == "$(stat -f '%Lp' "$mount/work/software/$path")" ]]
+done
+cmp "$software/README" "$mount/work/software/README"
+cmp "$software/bin/tool" "$mount/work/software/bin/tool"
+[[ $(readlink "$mount/work/software/tool") == bin/tool ]]
 echo changed > "$mount/work/vanilla/disk.img"
 carrier_detach
 carrier_mount "$cache/workspace.sparseimage" readonly
