@@ -10,15 +10,15 @@ archive="/Users/$GUEST_USERNAME/Downloads/Xcode_$XCODE_VERSION.xip"
 target="/Applications/Xcode_$XCODE_VERSION.app"
 
 if [[ ! -d "$target" ]]; then
-  sudo xcodes install "$XCODE_VERSION" --experimental-unxip --path "$archive" --select --empty-trash
+  sudo -n xcodes install "$XCODE_VERSION" --experimental-unxip --path "$archive" --select --empty-trash
   selected=$(xcode-select -p)
   installed=${selected%/Contents/Developer}
-  sudo mv "$installed" "$target"
+  sudo -n mv "$installed" "$target"
 fi
 
 rm -f "$archive"
-sudo xcode-select --switch "$target"
-sudo xcodebuild -license accept
+sudo -n xcode-select --switch "$target"
+sudo -n xcodebuild -license accept
 sudo -n xcodebuild -runFirstLaunch
 
 sed '/^cask /d' /tmp/Brewfile.xcode > /tmp/Brewfile.xcode-formulae
@@ -82,7 +82,7 @@ if [[ -n "$XCODE_EXCLUDED_PLATFORMS" ]]; then
       *) echo "Unsupported excluded Xcode platform: $platform" >&2; exit 1 ;;
     esac
     for bundle in "${bundles[@]}"; do
-      sudo rm -rf -- "$target/Contents/Developer/Platforms/$bundle"
+      sudo -n rm -rf -- "$target/Contents/Developer/Platforms/$bundle"
     done
   done
 fi
@@ -90,6 +90,15 @@ fi
 if [[ -n "$XCODE_COMPONENTS" ]]; then
   IFS=',' read -ra components <<< "$XCODE_COMPONENTS"
   for component in "${components[@]}"; do
-    xcodebuild -downloadComponent "$component"
+    if [[ "$component" == MetalToolchain && ${XCODE_RUNTIME_CACHE:-false} == true ]] &&
+      build=$(jq -er '.metalToolchainBuild // empty' /tmp/native-xcode-inputs.json); then
+      [[ "$build" =~ ^[0-9]{2}[A-Z][0-9]{1,6}[a-z]?$ ]]
+      bundle="/Volumes/My Shared Files/RuntimeInputs/MetalToolchain-$build/MetalToolchain-$build.exportedBundle"
+      xcodebuild -importComponent "$component" -importPath "$bundle"
+      xcodebuild -showComponent "$component" -json |
+        jq -e --arg build "$build" '.status == "installed" and .buildVersion == $build' >/dev/null
+    else
+      xcodebuild -downloadComponent "$component"
+    fi
   done
 fi

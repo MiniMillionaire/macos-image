@@ -2,14 +2,20 @@
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/.." && pwd -P)
+validate_request() {
+  case "$1" in 26.6|26.6.1) ;; *) return 1 ;; esac
+  case "$2" in bootstrap|bottles|shrink|restore-stock-policy|xcode-grow|xcode-slim) ;; *) return 1 ;; esac
+}
+
 if [[ ${1:-} == guest ]]; then
   [[ $(id -u) == 0 ]]
   version=$2
   operation=$3
-  case "$version/$operation" in 26.6/bootstrap|26.6.1/bootstrap|26.6/bottles|26.6.1/bottles|26.6/shrink|26.6.1/shrink|26.6/restore-stock-policy|26.6.1/restore-stock-policy) ;; *) exit 1 ;; esac
+  validate_request "$version" "$operation"
   share='/Volumes/My Shared Files/control'
   case "$operation" in
     shrink) exec /bin/bash "$root/ci/shrink-image.sh" "$share/image" "$share/disk-shrink.json" ;;
+    xcode-grow) exec /usr/bin/python3 "$root/ci/grow-tart-image.py" "$share/image/disk.img" 220000000000 ;;
     restore-stock-policy) exec /bin/bash "$root/ci/restore-stock-policy.sh" "$version" "$share" ;;
   esac
   scratch=$(mktemp -d /private/tmp/miso-bootstrap.XXXXXXXX)
@@ -33,11 +39,11 @@ fi
 [[ $(id -u) != 0 ]]
 version=$1
 operation=${5:?Missing builder operation}
-case "$version/$operation" in 26.6/bootstrap|26.6.1/bootstrap|26.6/bottles|26.6.1/bottles|26.6/shrink|26.6.1/shrink|26.6/restore-stock-policy|26.6.1/restore-stock-policy) ;; *) exit 1 ;; esac
+validate_request "$version" "$operation"
 job=$(cd "${2:?Missing private job directory}" && pwd -P)
 fixture=$(cd "${3:?Missing enrolled builder fixture}/guest" && pwd -P)
 inputs=$(cd "${4:?Missing read-only inputs}" && pwd -P)
-if [[ "$operation" == shrink || "$operation" == restore-stock-policy ]]; then
+if [[ "$operation" == shrink || "$operation" == restore-stock-policy || "$operation" == xcode-grow ]]; then
   [[ -f "$job/share/image/disk.img" && ! -L "$job/share/image/disk.img" ]]
 else
   [[ -f "$job/share/workspace.sparseimage" && ! -L "$job/share/workspace.sparseimage" ]]

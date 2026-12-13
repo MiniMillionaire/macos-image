@@ -20,6 +20,9 @@ on:
       - ci/acceptance/final-base.*
       - ci/acceptance/helpers/time-machine-state.py
       - ci/acceptance/stock-*.py
+      - ci/acceptance/stock_ca.py
+      - ci/acceptance/helpers/stock_trust.py
+      - tests/stock-ca.py
       - ci/acceptance/helpers/stock-protections.sh
       - tests/final-base-acceptance.py
       - tests/stock-security.py
@@ -61,6 +64,15 @@ on:
       - ci/published-parent.py
       - tests/published-parent.py
       - ci/offline-profile.sh
+      - ci/native-xcode.sh
+      - ci/prepare-protected-xcode.sh
+      - ci/guest-xcode-slim.sh
+      - ci/grow-protected-xcode.sh
+      - ci/copy-policy-image.py
+      - tests/copy-policy-image.py
+      - ci/grow-tart-image.py
+      - ci/shrink-isolated-image.sh
+      - tests/grow-tart-image.py
       - ci/release-image.sh
       - config/miso/26.6/base.json
       - config/miso/26.6/profile.json
@@ -94,10 +106,13 @@ jobs:
       - run: python3 -B tests/final-base-checkpoint.py
       - run: /bin/bash tests/checkpoint-carrier.sh
       - run: /bin/bash tests/release-image.sh
+      - run: /usr/bin/python3 tests/copy-policy-image.py
+      - run: /usr/bin/python3 tests/grow-tart-image.py
       - run: /bin/bash tests/acceptance-guards.sh
       - run: /bin/bash tests/bootstrap-runtime.sh
       - run: /bin/bash tests/acceptance-no-screen-capture.sh
       - run: python3 tests/stock-security.py
+      - run: python3 tests/stock-ca.py
       - run: python3 tests/final-base-acceptance.py
       - run: python3 tests/screen-sharing-policy.py
       - run: node tests/desktop-windows.js

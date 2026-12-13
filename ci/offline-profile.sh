@@ -88,5 +88,6 @@ validate_xcode_requirements() {
     (.runtimes | map(.platform) | unique) == ($platforms | sort) and
     (.runtimes | all(.[]; (.build | type == "string" and test("^[0-9]{2}[A-Z][0-9]{1,6}[a-z]?$")))) and
     (.runtimes | length == (unique_by([.platform, .build]) | length)) and
+    (if has("metalToolchainBuild") then (.metalToolchainBuild | type == "string" and test("^[0-9]{2}[A-Z][0-9]{1,6}[a-z]?$")) else true end) and
     (.formulae | type == "array" and length > 0)' "$requirements" >/dev/null
 }

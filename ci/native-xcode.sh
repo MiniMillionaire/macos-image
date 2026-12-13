@@ -10,6 +10,12 @@ evidence="$RUNNER_TEMP/offline-evidence/xcode"
 configuration="$root/config/miso/$IMAGE_PROFILE"
 miso=$(command -v miso)
 reference=$(native_base_reference "$configuration/profile.json")
+security_profile=$(jq -r '.baseSecurityProfile // ""' "$configuration/profile.json")
+stock=false
+if [[ "$security_profile" == stock-protections-no-screen-recording ]]; then
+  [[ ${PARENT_DIGEST:-} =~ ^sha256:[0-9a-f]{64}$ && "${reference##*@}" == "$PARENT_DIGEST" ]]
+  stock=true
+fi
 image_storage_require_directory "$work"
 image_storage_require_directory "$IMAGE_CACHE_ROOT/native-parents"
 mkdir -p "$work/bin" "$work/images" "$work/tart/vms" "$evidence"
@@ -31,10 +37,17 @@ digest=$(jq -er '.archive.sha256 | select(test("^[0-9a-f]{64}$"))' "$requirement
 bytes=$(jq -er '.archive.bytes | select(type == "number" and . > 0 and . == floor)' "$requirements")
 parent=$(/bin/bash "$root/ci/native-parent.sh" "$reference" "$IMAGE_CACHE_ROOT/native-parents" "$work" "$evidence")
 snapshot "$parent/vm" > "$evidence/parent-before.txt"
-privileged "$miso" bundle configure-system "$parent/vm" --profile "$root/config/miso/native-system.json" \
-  --output "$work/parent-policy" > "$evidence/parent-policy.json"
-privileged chown -R "$(id -u):$(id -g)" "$work/parent-policy"
-mv "$work/parent-policy/vm" "$work/tart/vms/candidate"
+if [[ "$stock" == true ]]; then
+  /bin/bash "$root/ci/prepare-protected-xcode.sh" "$IMAGE_PROFILE" "$XCODE_FLAVOR" "$parent/vm" \
+    "$work/tart/vms/candidate" "$xcode" "$evidence"
+  jq -n --arg profile "$security_profile" --arg reference "$reference" \
+    '{baseSecurityProfile:$profile,parentReference:$reference}' > "$evidence/protected-parent.json"
+else
+  privileged "$miso" bundle configure-system "$parent/vm" --profile "$root/config/miso/native-system.json" \
+    --output "$work/parent-policy" > "$evidence/parent-policy.json"
+  privileged chown -R "$(id -u):$(id -g)" "$work/parent-policy"
+  mv "$work/parent-policy/vm" "$work/tart/vms/candidate"
+fi
 image_storage_require_directory "$IMAGE_CACHE_ROOT/xcode-archives"
 archive="$IMAGE_CACHE_ROOT/xcode-archives/$digest.xip"
 go build -trimpath -o "$work/bin/image-artifact" ./cmd/image-artifact
@@ -48,7 +61,11 @@ else
   stat -f '%i %z %.9Fm %.9Fc' "$archive" > "$archive.state.pending"
   mv "$archive.state.pending" "$archive.state"
 fi
+if [[ "$stock" == true ]]; then tart set candidate --random-mac; fi
 tart set candidate --cpu 4 --memory 8192 --disk-size 220 --relocate-recovery
+if [[ "$stock" == true ]]; then
+  /bin/bash "$root/ci/grow-protected-xcode.sh" "$IMAGE_PROFILE" "$work/tart/vms/candidate" "$evidence"
+fi
 finish() {
   local status=$?
   trap - EXIT
@@ -85,7 +102,7 @@ cp -R "$work/native-components/evidence" "$evidence/native-components"
 cp -R "$work/native-components/evidence/macos-image-components/cloud/." "$evidence/"
 mv "$evidence/runtime-requirements.json" "$requirements"
 output="$work/native-components/vm"
-if [[ "$XCODE_FLAVOR" == slim ]]; then
+if [[ "$XCODE_FLAVOR" == slim && "$stock" != true ]]; then
   jq .profile.system "$xcode" > "$evidence/system-policy.json"
   privileged "$miso" bundle configure-system "$output" --output "$work/system-policy" --profile "$evidence/system-policy.json" \
     > "$evidence/system-policy-result.json"
@@ -93,5 +110,9 @@ if [[ "$XCODE_FLAVOR" == slim ]]; then
   output="$work/system-policy/vm"
 fi
 mv "$output" "$work/images/xcode"
-privileged /bin/bash "$root/ci/shrink-image.sh" "$work/images/xcode" "$evidence/disk-shrink.json"
-privileged chown "$(id -u):$(id -g)" "$evidence/disk-shrink.json"
+if [[ "$stock" == true ]]; then
+  /bin/bash "$root/ci/shrink-isolated-image.sh" "$IMAGE_PROFILE" "$work/images/xcode" "$evidence/disk-shrink.json"
+else
+  privileged /bin/bash "$root/ci/shrink-image.sh" "$work/images/xcode" "$evidence/disk-shrink.json"
+  privileged chown "$(id -u):$(id -g)" "$evidence/disk-shrink.json"
+fi

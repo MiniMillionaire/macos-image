@@ -6,10 +6,20 @@ trap 'rm -rf "$fixture"' EXIT
 mkdir "$fixture/bin"
 export FIXTURE="$fixture" PATH="$fixture/bin:$PATH"
 req="$fixture/requirements.json"
-jq -n '{runtimes:[{platform:"iOS",build:"24B8117",version:"27.2"},{platform:"iOS",build:"24B91016s",version:"27.2"}]}' > "$req"
+jq -n '{metalToolchainBuild:"27B47",runtimes:[{platform:"iOS",build:"24B8117",version:"27.2"},{platform:"iOS",build:"24B91016s",version:"27.2"}]}' > "$req"
 cat > "$fixture/bin/xcodebuild" <<'MOCK'
 #!/bin/bash
 set -eu
+if [[ "$1" == -downloadComponent ]]; then
+  [[ "$2" == MetalToolchain && "$3" == -buildVersion && "$4" == 27B47 && "$5" == -exportPath ]]
+  echo "$4" >> "$FIXTURE/downloads"
+  bundle="$6/MetalToolchain-$4.exportedBundle"
+  mkdir -p "$bundle/Restore"
+  printf 'Metal\n' > "$bundle/Restore/toolchain.dmg"
+  jq -n --arg build "$4" '{assetType:{metalToolchain:{}},buildUpdateVersion:$build}' |
+    plutil -convert binary1 -o "$bundle/ExportMetadata.plist" -
+  exit
+fi
 [[ "$1" == -downloadPlatform && "$2" == iOS && "$3" == -buildVersion && "$5" == -architectureVariant && "$6" == arm64 && "$7" == -exportPath ]]
 echo "$4" >> "$FIXTURE/downloads"
 case "$4" in
@@ -33,7 +43,12 @@ for file in "$std/iOS.dmg" "$duo/iOS Duo.exportedBundle/ExportedMetadata.plist" 
   cmp "$fixture/full/$file" "$fixture/slim/$file"
   [[ ! "$fixture/cache/$file" -ef "$fixture/slim/$file" ]]
 done
-[[ $(wc -l < "$fixture/downloads") -eq 2 ]]
+metal=MetalToolchain-27B47/MetalToolchain-27B47.exportedBundle
+cmp "$fixture/full/$metal/Restore/toolchain.dmg" "$fixture/slim/$metal/Restore/toolchain.dmg"
+[[ $(wc -l < "$fixture/downloads") -eq 3 ]]
+plutil -replace buildUpdateVersion -string 27B46 "$fixture/cache/$metal/ExportMetadata.plist"
+if prepare wrong-metal; then exit 1; fi
+plutil -replace buildUpdateVersion -string 27B47 "$fixture/cache/$metal/ExportMetadata.plist"
 ln -s "$fixture/full/$std/iOS.dmg" "$fixture/cache/$duo/iOS Duo.exportedBundle/escape"
 if prepare redirected; then exit 1; fi
 rm "$fixture/cache/$duo/iOS Duo.exportedBundle/escape"

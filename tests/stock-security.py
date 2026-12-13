@@ -8,9 +8,12 @@ import sqlite3
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "ci/acceptance"))
 
 
 def load(name, path):
@@ -108,7 +111,9 @@ class StockPolicyTest(unittest.TestCase):
                            "baseSecurityProfile": policy, "constructionSHA256": sha}
             save("publication.json", publication)
             profile = {"target": target, "baseSecurityProfile": policy}
-            self.assertEqual(construction.validate(root, profile, "base")["constructionSHA256"], sha)
+            with patch.object(construction.stock_ca, "validate", return_value={"rootCount": 188}) as ca:
+                self.assertEqual(construction.validate(root, profile, "base")["constructionSHA256"], sha)
+                ca.assert_called_once()
             save("certificates.json", {"changed": True})
             with self.assertRaisesRegex(ValueError, "Changed receipt"):
                 construction.validate(root, profile, "base")
@@ -118,7 +123,7 @@ class StockPolicyTest(unittest.TestCase):
         sessions = ["33b9b024-d76f-468c-b75b-2f995fe7c37a", "ed7279ce-361f-41d7-b0bb-2f9ff2be146f"]
         checks = """health-boot-1 health-boot-2 original-requirements compile health final-desktop
             credential-rotation-before-cold-boot credential-rotation-after-cold-boot remote-authentication
-            time-machine stock-protections-1 stock-protections-2 base-tools bootstrap-runtime safari-service""".split()
+            time-machine stock-trust-1 stock-trust-2 stock-protections-1 stock-protections-2 base-tools bootstrap-runtime safari-service""".split()
         for version, (build, _, _) in migration.TARGETS.items():
             target = {"version": version, "build": build}
             record = {"target": target, "baseSecurityProfile": profile, "constructionVMStarted": True,
@@ -134,6 +139,14 @@ class StockPolicyTest(unittest.TestCase):
                     "stoppedPrivacy": {"dataVolumeUUID": sessions[0], "stores": {n: {"databasePresent": True,
                         "explicitAllowCount": 0, "overrideFiles": []} for n in ("system", "admin")}}}}
 
+            record["construction"]["certificateInputsSHA256"] = "2" * 64
+            record["certificateTrust"] = {"profileSnapshotSHA256": "1" * 64,
+                "profileClassificationSHA256": "2"*64, "bundleSHA256": "3"*64, "fingerprintsSHA256": "4"*64}
+            record["runtime"]["certificateBoots"] = [
+                {"bootSession": sess, "classificationSHA256": "2"*64, "fingerprintsSHA256": "4"*64,
+                 "bundleSHA256": "3"*64, "appleRoots": 156, "rootCount": 188, "pythonDefaultMatches": True}
+                for sess in sessions]
+
             def qualifies(data, variant="base"):
                 proc = subprocess.run(["jq", "-e", "--arg", "variant", variant, "-f",
                                       str(ROOT / "ci/acceptance/two-boot.jq")], input=json.dumps(data),
@@ -141,6 +154,11 @@ class StockPolicyTest(unittest.TestCase):
                 return proc.returncode == 0
 
             self.assertTrue(qualifies(record))
+            for key, value in (("rootCount", 187), ("bundleSHA256", "0"*64), ("pythonDefaultMatches", False),
+                               ("classificationSHA256", "0"*64), ("bootSession", sessions[0])):
+                bad = copy.deepcopy(record)
+                bad["runtime"]["certificateBoots"][1][key] = value
+                self.assertFalse(qualifies(bad))
             for key, value in (("sipEnabled", False), ("authenticatedRootEnabled", False), ("loginUsers", ["other"]),
                                ("sshProbeScreenRecordingAllowed", True), ("bootSession", sessions[0])):
                 bad = copy.deepcopy(record)

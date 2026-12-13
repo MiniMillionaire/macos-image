@@ -58,10 +58,15 @@ while IFS=$'\t' read -r platform runtime_build identifier; do
 done < <(jq -r '.runtimes[] | [.platform,.build,
   ("com.apple.CoreSimulator.SimRuntime." + (if .platform == "visionOS" then "xrOS" else .platform end) +
    "-" + (.version | gsub("\\."; "-")))] | @tsv' "$requirements")
+metal_build=$(jq -r '.metalToolchainBuild // ""' "$requirements")
 while IFS= read -r component; do
+  requested_build=
+  if [[ "$component" == MetalToolchain ]]; then requested_build=$metal_build; fi
   if xcodebuild -showComponent "$component" -json > "$work/component.json" &&
-    jq -e '.status == "installed"' "$work/component.json" >/dev/null; then
+    jq -e --arg build "$requested_build" '.status == "installed" and ($build == "" or .buildVersion == $build)' "$work/component.json" >/dev/null; then
     printf 'Component already installed: %s\n' "$component"
+  elif [[ -n "$requested_build" ]]; then
+    download -downloadComponent "$component" -buildVersion "$requested_build"
   else
     download -downloadComponent "$component"
   fi
@@ -82,7 +87,7 @@ done
 [[ "$ready" == true ]] || { cat "$work/inventory.stderr" >&2; exit 1; }
 if jq -e '.components | index("MetalToolchain") != null' "$configuration" >/dev/null; then
   xcodebuild -showComponent MetalToolchain -json > "$work/metal.json"
-  jq -e '.status == "installed"' "$work/metal.json" >/dev/null
+  jq -e --arg build "$metal_build" '.status == "installed" and ($build == "" or .buildVersion == $build)' "$work/metal.json" >/dev/null
   xcrun metal --version
 fi
 xcodebuild -checkFirstLaunchStatus
