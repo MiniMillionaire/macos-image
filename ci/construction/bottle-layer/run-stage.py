@@ -2,7 +2,6 @@
 """Build and cold-verify the ordinary Base bottles stage of a stopped, pinned 02 bundle."""
 import argparse
 import gzip
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -210,9 +209,6 @@ def run(args, guest_import=None):
     recipe, selection, resolution, bottles, formula_args = prepare(args, shared, args.input_root or args.recipe.parent, work)
     roots = (shared/"roots").read_text().splitlines()
     source_state = system_state(args.source_02, host_privileged)
-    key_source = importlib.util.spec_from_file_location("miso_ci_bootstrap_pin", args.ssh_pin_helper)
-    key_helper = importlib.util.module_from_spec(key_source)
-    key_source.loader.exec_module(key_helper)
     env = dict(os.environ, TART_HOME=str(work/"tart"), TART_NO_AUTO_PRUNE="1")
     tart = shutil.which("tart")
     require(tart, "Tart is required on the Apple Silicon runner")
@@ -222,7 +218,7 @@ def run(args, guest_import=None):
     save(policy_path, policy)
     control = work/"control"
     control.mkdir()
-    with readonly_data(factory_source/"disk.img", work, key_helper) as (mount, before_uuid):
+    with readonly_data(factory_source/"disk.img") as (mount, before_uuid):
         native_snapshot(mount, control, "before")
     factory_disk = private_vm(env, tart, factory_source, "factory")
     evidence = work/"factory-evidence"
@@ -232,7 +228,7 @@ def run(args, guest_import=None):
     save(control/"bottle-result.json", installed)
     save(control/"runtime.json", runtime)
     require(system_state(args.source_02, host_privileged) == source_state, "Immutable 02 parent changed")
-    with readonly_data(factory_disk, work, key_helper, expected_uuid=data_id) as (mount, _):
+    with readonly_data(factory_disk, expected_uuid=data_id) as (mount, _):
         native_snapshot(mount, control, "after")
         source_receipt = receipt(work, control, evidence, policy, recipe["target"], roots, boot_id, data_id)
         source_sha = file_hash(source_receipt)

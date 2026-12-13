@@ -21,10 +21,50 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci/construction/bo
 
 import package_layer
 import carrier_stage
+import factory_vm
 from create import publish_directory
 from approve_source import Rejected, check_exclusions, checked_json, plan
 from software_volume import Volume
 from source_inventory import CONFIGS, PREFIX, check_row, check_tree, link_semantics
+
+
+class AttachedDataTests(unittest.TestCase):
+    def setUp(self):
+        self.uuid = "2B7AE248-C93A-49BF-B738-4CABDA4D45BB"
+        self.members = [{"dev-entry":"/dev/disk9s2","content-hint":"7C3457EF-0000-11AA-AA11-00306543ECAC"},
+                        {"dev-entry":"/dev/disk11"},{"dev-entry":"/dev/disk11s1","mount-point":"/Volumes/System"},
+                        {"dev-entry":"/dev/disk11s2","mount-point":"/Volumes/Data"}]
+        self.container = {"ContainerReference":"disk11","PhysicalStores":[{"DeviceIdentifier":"disk9s2"}],
+                          "Volumes":[{"DeviceIdentifier":"disk11s1","Roles":["System"]},
+                                     {"DeviceIdentifier":"disk11s2","Roles":["Data"],"APFSVolumeUUID":self.uuid}]}
+
+    def test_only_data_on_owned_physical_store(self):
+        other = dict(self.container, PhysicalStores=[{"DeviceIdentifier":"disk42s2"}])
+        value = factory_vm.attached_data(self.members, "/dev/disk9", [other,self.container])
+        self.assertEqual(value, ("/dev/disk11s2",Path("/Volumes/Data"),self.uuid.lower()))
+        for members, containers in ((self.members,[other]), (self.members,[self.container,self.container]),
+                                    (self.members[:-1],[self.container]),
+                                    (self.members+[self.members[-1]],[self.container]),
+                                    (self.members,[dict(self.container,Volumes=self.container["Volumes"]*2)])):
+            with self.subTest(members=members,containers=containers), self.assertRaises(ValueError):
+                factory_vm.attached_data(members, "/dev/disk9", containers)
+
+    def test_exclusive_public_ssh_file(self):
+        entry = Path(factory_vm.__file__).with_name("guest-public-key.py")
+        spec = importlib.util.spec_from_file_location("trusted_disk_public_key",entry)
+        reader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(reader)
+        scope = mock.Mock()
+        scope.regular.return_value = io.BytesIO(b"ssh-ed25519 ZWQ= test\n")
+        self.assertEqual(reader.public_key(scope), b"miso-bootstrap-fixture ssh-ed25519 ZWQ=\n")
+        scope.regular.assert_called_once_with("private/etc/ssh/ssh_host_ed25519_key.pub")
+        scope.regular.side_effect = FileNotFoundError
+        self.assertIsNone(reader.public_key(scope))
+        scope.regular.side_effect = None
+        for bad in (b"ssh-rsa ZWQ=",b"ssh-ed25519 !",b"a"*4097):
+            with self.subTest(bad=bad[:8]), self.assertRaises(ValueError):
+                scope.regular.return_value = io.BytesIO(bad)
+                reader.public_key(scope)
 
 
 def row(path, kind="file"):

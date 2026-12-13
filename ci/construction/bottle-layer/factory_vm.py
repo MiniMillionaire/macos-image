@@ -20,14 +20,6 @@ def command(*args, **options):
     return subprocess.run([str(arg) for arg in args], check=True, **options)
 
 
-def output(*args):
-    return command(*args, stdout=subprocess.PIPE).stdout
-
-
-def read_plist(*args):
-    return plistlib.loads(output(*args))
-
-
 def stop(tart, env, name, process):
     if process.poll() is None:
         command(tart, "stop", name, "--timeout", "30", env=env, timeout=60)
@@ -130,30 +122,49 @@ def boot_stage(tart, env, vm, disk, pin_helper, shared, evidence, mode, *, self_
     shutil.rmtree(guest_output)
 
 
+def attached_data(entities, whole, containers):
+    members = {e["dev-entry"]:e for e in entities if e.get("dev-entry")}
+    require(len(members) == sum(bool(e.get("dev-entry")) for e in entities), "Duplicate attached device")
+    stores = [node.removeprefix("/dev/") for node, value in members.items()
+              if re.fullmatch(re.escape(whole) + r"s[0-9]+", node) and
+              value.get("content-hint", "").upper() in {"APPLE_APFS", "7C3457EF-0000-11AA-AA11-00306543ECAC"}]
+    require(len(stores) == 1, "Expected one main APFS physical store on the attached disk")
+    matches = [c for c in containers if [s["DeviceIdentifier"] for s in c["PhysicalStores"]] == stores]
+    require(len(matches) == 1 and "/dev/" + matches[0]["ContainerReference"] in members,
+            "Expected one APFS container on the attached physical store")
+    data = [v for v in matches[0]["Volumes"] if v.get("Roles") == ["Data"]]
+    require(len(data) == 1, "Expected one APFS Data volume")
+    device = "/dev/" + data[0]["DeviceIdentifier"]
+    mount = members.get(device, {}).get("mount-point")
+    require(mount and Path(mount).is_absolute(), "Attached Data volume is not mounted")
+    return device, Path(mount), str(uuid.UUID(data[0]["APFSVolumeUUID"]))
+
+
 @contextlib.contextmanager
-def readonly_data(image, workspace, key_helper, expected_uuid=None):
-    mount = Path(tempfile.mkdtemp(prefix="data-", dir=workspace)).resolve()
-    attached = read_plist("/usr/bin/hdiutil", "attach", "-readonly", "-nomount", "-owners", "on",
-                          "-imagekey", "diskimage-class=CRawDiskImage", "-plist", image)
-    devices = [e["dev-entry"] for e in attached["system-entities"] if e.get("content-hint") == "GUID_partition_scheme"
-               and re.fullmatch(r"/dev/disk\d+", e.get("dev-entry", ""))]
-    require(len(devices) == 1, "Expected one raw disk attachment")
-    device = devices[0]
+def readonly_data(image, expected_uuid=None):
+    attached = plistlib.loads(command("/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse", "-owners", "on",
+                                      "-imagekey", "diskimage-class=CRawDiskImage", "-plist", image,
+                                      stdout=subprocess.PIPE, timeout=120).stdout)
+    entities = attached["system-entities"]
+    whole = [e["dev-entry"] for e in entities if e.get("content-hint") == "GUID_partition_scheme" and
+             re.fullmatch(r"/dev/disk[0-9]+", e.get("dev-entry", ""))]
+    require(len(whole) == 1, "Expected one attached GUID disk")
     try:
-        volume = key_helper.data_volume(device)
-        command("/usr/sbin/diskutil", "mount", "readOnly", "nobrowse", "-mountOptions", "owners",
-                "-mountPoint", mount, volume, stdout=subprocess.DEVNULL)
-        info = read_plist("/usr/sbin/diskutil", "info", "-plist", volume)
-        identity = str(uuid.UUID(info["VolumeUUID"]))
-        require(info["WritableMedia"] is False and info["WritableVolume"] is False and
-                info["GlobalPermissionsEnabled"] is True and Path(info["MountPoint"]).resolve() == mount and
+        containers = plistlib.loads(command("/usr/sbin/diskutil", "apfs", "list", "-plist",
+                                            stdout=subprocess.PIPE, timeout=30).stdout)["Containers"]
+        device, mount, identity = attached_data(entities, whole[0], containers)
+        info = plistlib.loads(command("/usr/sbin/diskutil", "info", "-plist", device,
+                                      stdout=subprocess.PIPE, timeout=30).stdout)
+        require(info["DeviceNode"] == device and info["MountPoint"] == str(mount) and
+                info["FilesystemType"] == "apfs" and str(uuid.UUID(info["VolumeUUID"])) == identity and
+                info["WritableMedia"] is False and info["WritableVolume"] is False and
+                info["GlobalPermissionsEnabled"] is True and
                 (expected_uuid is None or identity == str(uuid.UUID(expected_uuid))), "Wrong stopped Data volume")
         scope = Volume(mount)
         try:
-            require(ownership_enabled(scope.path), "Detached Data ownership is disabled")
+            require(ownership_enabled(mount), "Detached Data ownership is disabled")
             yield mount, identity
         finally:
             os.close(scope.fd)
     finally:
-        command("/usr/bin/hdiutil", "detach", device, stdout=subprocess.DEVNULL)
-        mount.rmdir()
+        command("/usr/bin/hdiutil", "detach", whole[0], stdout=subprocess.DEVNULL, timeout=60)
