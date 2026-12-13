@@ -6,6 +6,7 @@ on:
       - .github/workflows/release-tests.yml
       - .github/workflows/accept-offline-image.yml
       - .github/workflows/miso-bootstrap-regression.yml
+      - .github/workflows/bottle-checkpoint.yml
       - .github/workflows/bootstrap-checkpoint.yml
       - .github/workflows/offline-image.yml
       - .github/workflows/offline-release-continuation.yml
@@ -18,6 +19,7 @@ on:
       - ci/acceptance/run.sh
       - ci/acceptance/tools.sh
       - ci/construction/bottle-layer/**
+      - ci/guest-bottles.sh
       - tests/bottle-layer.py
       - ci/construction/prepare-upgraded.sh
       - scripts/guest/verify-image.sh
