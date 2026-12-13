@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "diskBytes": 220000000000,
+  "metalToolchainBuild": "27B47",
   "formulae": [
     "carthage",
     "gnupg",

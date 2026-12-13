@@ -90,6 +90,15 @@ fi
 if [[ -n "$XCODE_COMPONENTS" ]]; then
   IFS=',' read -ra components <<< "$XCODE_COMPONENTS"
   for component in "${components[@]}"; do
-    xcodebuild -downloadComponent "$component"
+    if [[ "$component" == MetalToolchain && ${XCODE_RUNTIME_CACHE:-false} == true ]] &&
+      build=$(jq -er '.metalToolchainBuild // empty' /tmp/native-xcode-inputs.json); then
+      [[ "$build" =~ ^[0-9]{2}[A-Z][0-9]{1,6}[a-z]?$ ]]
+      bundle="/Volumes/My Shared Files/RuntimeInputs/MetalToolchain-$build/MetalToolchain-$build.exportedBundle"
+      xcodebuild -importComponent "$component" -importPath "$bundle"
+      xcodebuild -showComponent "$component" -json |
+        jq -e --arg build "$build" '.status == "installed" and .buildVersion == $build' >/dev/null
+    else
+      xcodebuild -downloadComponent "$component"
+    fi
   done
 fi
