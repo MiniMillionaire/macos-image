@@ -133,7 +133,7 @@ def complete(job, slot, prepared, app, miso, toolsha, through_guest=False):
                 "Final guest disk changed before shrink")
         if through_guest:
             return guest_marker
-        command("/bin/bash", ROOT / "ci/shrink-image.sh", image, shrink)
+        command("/bin/bash", ROOT / "ci/shrink-isolated-image.sh", prepared["target"]["version"], image, shrink)
     command("/bin/bash", ROOT / "ci/shrink-image.sh", "--check", image, shrink)
     revision = proof["revision"]
     profile = prepared["target"]["version"]
