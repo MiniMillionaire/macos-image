@@ -16,8 +16,12 @@ on:
       - ci/stock-policy-migration.py
       - ci/*stock*policy.sh
       - ci/*screen*policy.sh
+      - .github/workflows/accept-final-base.yml
+      - ci/acceptance/final-base.*
+      - ci/acceptance/helpers/time-machine-state.py
       - ci/acceptance/stock-*.py
       - ci/acceptance/helpers/stock-protections.sh
+      - tests/final-base-acceptance.py
       - tests/stock-security.py
       - ci/acceptance/helpers/guest.sh
       - ci/acceptance/helpers/bootstrap-runtime.sh
@@ -94,6 +98,7 @@ jobs:
       - run: /bin/bash tests/bootstrap-runtime.sh
       - run: /bin/bash tests/acceptance-no-screen-capture.sh
       - run: python3 tests/stock-security.py
+      - run: python3 tests/final-base-acceptance.py
       - run: python3 tests/screen-sharing-policy.py
       - run: node tests/desktop-windows.js
       - run: /bin/bash tests/accepted-candidate-promotion.sh

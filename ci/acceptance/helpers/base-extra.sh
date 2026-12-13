@@ -32,7 +32,9 @@ automationmodetool status
 for right in authenticate-webdeveloper is-webdeveloper com.apple.safaridriver.allow; do
   sudo -n security authorizationdb read "$right"
 done
-[[ $(defaults read /Library/Preferences/com.apple.TimeMachine AutoBackup) == 0 ]] || exit 1
+if [[ ${BASE_SECURITY_PROFILE:-legacy} == legacy ]]; then
+  [[ $(defaults read /Library/Preferences/com.apple.TimeMachine AutoBackup) == 0 ]] || exit 1
+fi
 for volume in / /System/Volumes/Data /System/Volumes/Preboot; do
   deadline=$((SECONDS + 120))
   while true; do

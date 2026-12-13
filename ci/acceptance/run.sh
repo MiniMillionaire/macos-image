@@ -107,9 +107,10 @@ remote_script() {
   shift 2
   printf '\n::group::%s\n' "$name"
   scp "${options[@]}" "$file" "admin@$ip:/private/tmp/miso-acceptance-step.sh" >> "$log/scp.log" 2>&1
-  local status=0 timeout=900
+  local status=0 timeout=900 interpreter=/bin/bash
+  if [[ "$file" == *.py ]]; then interpreter=/usr/bin/python3; fi
   if [[ "$name" == runtime-startup ]]; then timeout=1800; fi
-  remote "env EXPECTED_VERSION=$expected_version EXPECTED_BUILD=$expected_build BASE_SECURITY_PROFILE=$security $* /usr/bin/perl -e 'alarm $timeout; exec @ARGV' /bin/bash /private/tmp/miso-acceptance-step.sh" </dev/null 2>&1 | tee "$log/$name.log" || status=$?
+  remote "env EXPECTED_VERSION=$expected_version EXPECTED_BUILD=$expected_build BASE_SECURITY_PROFILE=$security $* /usr/bin/perl -e 'alarm $timeout; exec @ARGV' $interpreter /private/tmp/miso-acceptance-step.sh" </dev/null 2>&1 | tee "$log/$name.log" || status=$?
   printf '::endgroup::\n'
   printf '%s %s\n' "$name" "$status" >> "$log/checks.tsv"
   return "$status"
@@ -265,6 +266,7 @@ if [[ "$variant" != vanilla ]]; then
     remote_script safari "$helpers/safari.sh"
     remote 'osascript -e '\''tell application "Safari" to quit'\'''
   else
+    remote_script time-machine "$helpers/time-machine-state.py"
     remote_script safari-service "$helpers/safari.sh" SAFARI_STATUS_ONLY=true
   fi
 fi
