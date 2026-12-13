@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import importlib.util
+import plistlib
 from pathlib import Path
 import subprocess
 import unittest
@@ -23,11 +24,13 @@ class FinalBaseTest(unittest.TestCase):
     def test_denied_destination_read_cannot_qualify_as_unconfigured(self):
         def reply(code, out=b"", err=b""):
             return subprocess.CompletedProcess([], code, out, err)
-        self.assertEqual(backup.destinations(reply(1, err=b"tmutil: No destinations configured.")), 0)
-        with self.assertRaises(ValueError):
-            backup.destinations(reply(80, err=b"Full Disk Access is required"))
-        with self.assertRaises(ValueError):
-            backup.destinations(reply(0, out=b"<plist><array><string>disk</string></array></plist>"))
+        empty = reply(0, out=plistlib.dumps({}))
+        plain = reply(0, out=b"tmutil: No destinations configured.\n")
+        self.assertEqual(backup.destinations(empty, plain), 0)
+        for xml, text in ((reply(1, err=b"not permitted"), plain), (empty, reply(1, err=b"not permitted")),
+                          (reply(0, out=plistlib.dumps({"disk": 1})), plain)):
+            with self.assertRaises(ValueError):
+                backup.destinations(xml, text)
 
 
 if __name__ == "__main__":
