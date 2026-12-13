@@ -17,6 +17,23 @@ checkpoint_parent() {
     $(jq -er .buildRun "$receipt") == "https://github.com/$GITHUB_REPOSITORY/actions/runs/$PARENT_RUN" ]]
 }
 
+checkpoint_space_kib() {
+  local receipt="$config/acceptance-vanilla.json" digest=${PARENT_DIGEST#sha256:}
+  local carrier="$IMAGE_CACHE_ROOT/bootstrap-carriers/$digest" parent="$IMAGE_CACHE_ROOT/offline-parents/sha256-$digest-0"
+  local software="$IMAGE_CACHE_ROOT/base-software/$os_build"
+  if [[ -f "$carrier/identity.json" && -f "$carrier/workspace.sparseimage" && ! -L "$carrier/workspace.sparseimage" &&
+    -f "$parent/identity.json" && -f "$parent/bundle/disk.img" && -f "$parent/bundle/manifest.json" &&
+    -f "$software/preparation.json" ]] && jq -e --slurpfile accepted "$receipt" --slurpfile parent "$parent/identity.json" \
+    --arg state "$(stat -f '%i %z %b %.9Fm %.9Fc' "$carrier/workspace.sparseimage")" \
+    --arg manifest "$(shasum -a 256 "$parent/bundle/manifest.json" | awk '{print $1}')" \
+    '.reference == $accepted[0].reference and $parent[0].reference == .reference and
+     .state == $state and .importedManifestSHA256 == $manifest' "$carrier/identity.json" >/dev/null; then
+    jq -er '.diskShrink.reserveBytes * 2 / 1024 | ceil' "$receipt"
+  else
+    echo 93323264
+  fi
+}
+
 checkpoint_handoff() {
   local receipt=$1 uuid=$2 path expected journal source recipe
   recipe=$(record recipe.json)

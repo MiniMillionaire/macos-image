@@ -37,7 +37,9 @@ operations inside the guest. The self-hosted runner uses its normal login
 account. The target remains stopped. A complete
 `base prepare` result in `base-software/<build>` under the image cache is
 replayed offline. MISO verifies the target, configuration and input receipts
-before use.
+before use. A matching retained parent and sealed carrier allow a COW build
+using twice the parent receipt's shrink reserve for scratch space. A fresh
+import uses the regular offline build space requirement.
 
 The `bootstrap-<profile>-<run>-<attempt>` artifact contains `checkpoint.json`.
 Its `workspace` is relative to the runner's macos-image storage directory

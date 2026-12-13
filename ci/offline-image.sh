@@ -144,7 +144,11 @@ prepare() {
   fi
   hash -r
   df -k "${work%/*}" | tee "$evidence/space-after-cleanup.txt"
-  [[ $(df -k "$work" | awk 'NR==2 {print $4}') -ge 93323264 ]] || exit 1
+  local required_kib=93323264
+  if [[ "$stage" == bootstrap-checkpoint ]]; then required_kib=$(checkpoint_space_kib); fi
+  [[ $(df -k "$work" | awk 'NR==2 {print $4}') -ge "$required_kib" ]] || {
+    printf 'Insufficient image workspace space (need %s KiB).\n' "$required_kib" >&2; return 1
+  }
   "$miso" config check "$config/image.json" > "$evidence/config-check.json"
   if [[ "$TARGET_VARIANT" != vanilla ]]; then
     for name in security settings; do

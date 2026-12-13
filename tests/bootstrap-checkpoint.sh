@@ -119,6 +119,23 @@ software() {
 }
 base_recipe() { echo recipe >> "$fixture/stages"; jq -n --argjson target "$target" '{target:$target}' > "$work/recipe.json"; }
 require_detached() { echo detached >> "$fixture/stages"; }
+if [[ "$FAILURE" == success ]]; then
+  checkpoint_parent "$config/acceptance-vanilla.json"
+  [[ $(checkpoint_space_kib) == 93323264 ]]
+  digest=${PARENT_DIGEST#sha256:}
+  carrier="$IMAGE_CACHE_ROOT/bootstrap-carriers/$digest"
+  parent="$IMAGE_CACHE_ROOT/offline-parents/sha256-$digest-0"
+  mkdir -p "$carrier" "$parent/bundle" "$IMAGE_CACHE_ROOT/base-software/$os_build"
+  touch "$carrier/workspace.sparseimage" "$parent/bundle/disk.img" "$parent/bundle/manifest.json" "$IMAGE_CACHE_ROOT/base-software/$os_build/preparation.json"
+  jq '{reference}' "$config/acceptance-vanilla.json" > "$parent/identity.json"
+  jq --arg state "$(stat -f '%i %z %b %.9Fm %.9Fc' "$carrier/workspace.sparseimage")" \
+    --arg manifest "$(shasum -a 256 "$parent/bundle/manifest.json" | awk '{print $1}')" \
+    '{reference,state:$state,importedManifestSHA256:$manifest}' "$parent/identity.json" > "$carrier/identity.json"
+  [[ $(checkpoint_space_kib) == 16777216 ]]
+  echo changed > "$carrier/workspace.sparseimage"
+  [[ $(checkpoint_space_kib) == 93323264 ]]
+  rm -r "$IMAGE_CACHE_ROOT"
+fi
 if [[ "$os_build" == 25G76 ]]; then
   mkdir -p "$IMAGE_CACHE_ROOT/base-software/$os_build"
   touch "$IMAGE_CACHE_ROOT/base-software/$os_build/preparation.json"
