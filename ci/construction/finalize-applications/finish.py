@@ -9,6 +9,7 @@ import uuid
 
 from source import HERE, PROFILE, apps
 from guest import verified_migration
+from certificates import effective_inputs
 from carrier_stage import PIN_SHA, stamp
 from factory_inputs import rooted
 from factory_vm import boot_stage, command
@@ -65,6 +66,8 @@ def checked_final(slot, marker, identity, miso, toolsha):
             report["baseSecurityProfile"] == PROFILE and report["runtimeVerified"] is False and
             file_hash(rooted(evidence,"application-checkpoint.json")) == identity["applicationCheckpointSHA256"],
             "Retained construction evidence differs")
+    require(file_hash(rooted(evidence, "certificate-inputs.json")) == record["result"]["certificateInputsSHA256"],
+            "Retained certificate input evidence changed")
     image = rooted(job, "tart/vms/base")
     require(set(record["files"]) == {"disk.img","nvram.bin","config.json"} and
             all(list(stamp(rooted(image, key))[1:]) == value for key, value in record["files"].items()) and
@@ -114,7 +117,13 @@ def run_guest(job, prepared, app, miso, toolsha):
     shutil.copyfile(miso, shared / "miso")
     (shared / "miso.sha256").write_text(toolsha + "\n")
     shutil.copyfile(migration, shared / "screen-policy-migration.json")
-    apps.upstream.write_result(shared / "binding.json", dict(prepared, inheritedPolicyMigrationSHA256=file_hash(migration)))
+    ca, ca_inputs = effective_inputs(shared / "inputs", evidence, prepared, image / "disk.img",
+                                     apps.upstream.read_json(migration)["dataVolumeUUID"])
+    shutil.copyfile(evidence / "certificate-inputs.json", shared / "certificate-inputs.json")
+    apps.upstream.write_result(shared / "binding.json", dict(prepared, plans=dict(prepared["plans"],certificates=ca),
+                               inheritedPolicyMigrationSHA256=file_hash(migration),
+                               certificateInputsSHA256=file_hash(evidence / "certificate-inputs.json"),
+                               effectiveRecipeSHA256=ca_inputs["effectiveRecipeSHA256"]))
     config = apps.upstream.read_json(ROOT / "config/miso" / prepared["target"]["version"] / "image.json")
     env = dict(os.environ, TART_HOME=str(work), TART_NO_AUTO_PRUNE="1", GUEST_PASSWORD=config["password"])
     tart = shutil.which("tart")
@@ -132,7 +141,8 @@ def run_guest(job, prepared, app, miso, toolsha):
     proof = {"schemaVersion":1,"stage":"base-final","variant":"base","target":prepared["target"],
              "baseSecurityProfile":PROFILE,"vmStarted":True,"source":prepared["source"],"stages":stages,
              "bootSession":session,"finalStopped":True,"misoSHA256":toolsha,"revision":revision,
-             "implementationSHA256":implementation(), "inheritedPolicyMigrationSHA256":file_hash(migration)}
+             "implementationSHA256":implementation(), "inheritedPolicyMigrationSHA256":file_hash(migration),
+             "certificateInputsSHA256":file_hash(evidence / "certificate-inputs.json")}
     apps.upstream.write_result(evidence / "construction.json", proof)
     before = {name:list(stamp(image / name)[1:]) for name in prepared["files"]}
     apps.upstream.write_result(job / "guest-complete.json", {"source":prepared["source"],"stoppedFiles":before,

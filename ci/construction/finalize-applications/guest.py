@@ -58,7 +58,12 @@ def finalize(scratch, out, shared):
     inputs = scratch / "inputs"
     prepared = read(shared / "binding.json")
     recipe = read(inputs / "recipe.json")
-    verify(digest(inputs / "recipe.json") == prepared["source"]["recipeSHA256"], "Wrong Base recipe digest")
+    ca_inputs = read(shared / "certificate-inputs.json")
+    verify(digest(shared / "certificate-inputs.json") == prepared["certificateInputsSHA256"] and
+           ca_inputs["originalRecipeSHA256"] == prepared["source"]["recipeSHA256"] and
+           digest(inputs / "recipe.json") == prepared["effectiveRecipeSHA256"] == ca_inputs["effectiveRecipeSHA256"] and
+           prepared["plans"]["certificates"]["sha256"] == ca_inputs["effectivePlanSHA256"] and
+           ca_inputs["detachedSnapshotVerified"] is True, "Wrong Base certificate recipe binding")
     target = {"version": text("/usr/bin/sw_vers", "-productVersion"), "build": text("/usr/bin/sw_vers", "-buildVersion")}
     verify(target == prepared["target"] == recipe["target"], "Wrong booted Base target")
     session = str(uuid.UUID(text("/usr/sbin/sysctl", "-n", "kern.bootsessionuuid")))

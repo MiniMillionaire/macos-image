@@ -12,6 +12,7 @@ import uuid
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci/construction/finalize-applications"))
 import finish
 import guest
+import certificates
 helper = Path(__file__).resolve().parents[1] / "ci/acceptance/helpers/time-machine-state.py"
 spec = importlib.util.spec_from_file_location("time_machine_state", helper)
 time_machine = importlib.util.module_from_spec(spec)
@@ -85,6 +86,19 @@ class FinalBaseTest(unittest.TestCase):
                 time_machine.destinations(empty, bad)
         with self.assertRaises(ValueError):
             time_machine.inactive(subprocess.CompletedProcess([], 0, plistlib.dumps({"Running": True}), b""))
+
+    def test_certificates_accept_only_the_two_public_apple_containers(self):
+        target = {"product_version":"26.6","product_build":"25G72"}
+        a = {"target":target,"files":[{"path":k,"bytes":10,"sha256":"a"*64} for k in sorted(certificates.CONTAINERS)]}
+        b = {"target":target,"files":[dict(r,sha256="b"*64) for r in a["files"]]}
+        profile = {"target":target,"selected_count":1,"entries":[{"sha256":certificates.EXPIRED_ROOT,"included":True}]}
+        old = dict(profile,snapshot_sha256="9"*64)
+        updated = dict(profile,selected_count=0,entries=[{"sha256":certificates.EXPIRED_ROOT,"excluded":"expired or invalid at classification time"}])
+        self.assertEqual(certificates.qualify(a,b,old,updated,self.target), sorted(certificates.CONTAINERS))
+        with self.assertRaises(ValueError):
+            certificates.qualify(a,dict(b,files=[a["files"][0],b["files"][1]]),old,updated,self.target)
+        with self.assertRaises(ValueError):
+            certificates.qualify(a,b,old,dict(updated,entries=[{"sha256":"d"*64,"included":True}]),self.target)
 
     def test_rejects_pregrants(self):
         p = self.path / "security.json"
