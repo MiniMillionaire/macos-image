@@ -76,17 +76,15 @@ def finalize(scratch, out, shared):
             safari_exit = run(["/usr/bin/sudo", "-n", "/usr/bin/safaridriver", "--enable"], timeout=45, check=False).returncode
         except subprocess.TimeoutExpired:
             safari_exit = 124
-    backup = run(["/usr/bin/defaults", "read", "/Library/Preferences/com.apple.TimeMachine", "AutoBackup"], check=False)
-    if backup.stdout.strip() != "0":
-        run(["/usr/bin/sudo", "-n", "/usr/bin/tmutil", "disable"], timeout=45)
-    verify(text("/usr/bin/defaults", "read", "/Library/Preferences/com.apple.TimeMachine", "AutoBackup") == "0",
-           "Time Machine did not confirm automatic backup is disabled")
+    backup = json.loads(run(["/usr/bin/python3", "-B", shared / "time-machine-state.py"]).stdout)
+    verify(backup["mode"] in ("explicitly-disabled", "unconfigured") and backup["configuredDestinations"] == 0 and
+           backup["backupRunning"] is False, "Unexpected Time Machine state")
     security = {"schemaVersion":1, "stage":"security", "baseSecurityProfile":"stock-protections-no-screen-recording",
                 "target":target, "bootSession":session, "sipEnabled":True, "authenticatedRootEnabled":True,
                 "sipStatus":sip, "authenticatedRootStatus":auth, "screenRecordingPregrantApplied":False,
                 "inheritedPolicyMigrationSHA256":migration_hash,
                 "safariWebDriverEnabled":enabled.stdout.strip() == "1" or safari_exit == 0, "safariWebDriverExit":safari_exit,
-                "timeMachineAutoBackup":False, "sourceApplicationCheckpointSHA256":prepared["source"]["applicationCheckpointSHA256"]}
+                "timeMachineAutoBackup":False, "timeMachine":backup, "sourceApplicationCheckpointSHA256":prepared["source"]["applicationCheckpointSHA256"]}
     save(out / "security.json", security)
     prior = out / "security.json"
     miso = scratch / "miso"

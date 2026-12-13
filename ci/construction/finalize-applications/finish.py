@@ -22,7 +22,7 @@ STAGES = ("security", "settings", "certificates", "cleanup")
 def implementation():
     sha = hashlib.sha256()
     tools = [ROOT / p for p in ("ci/remove-inherited-screen-policy.sh", "ci/stock-policy-migration.py",
-                                "ci/acceptance/stock-privacy.py", "ci/checkpoint-builder.sh", "ci/shrink-isolated-image.sh")]
+                                "ci/acceptance/stock-privacy.py", "ci/acceptance/helpers/time-machine-state.py", "ci/checkpoint-builder.sh", "ci/shrink-isolated-image.sh")]
     for path in sorted((*HERE.glob("*.py"), HERE / "guest-stage.sh", apps.BOTTLES / "factory_vm.py", *tools)):
         sha.update(path.name.encode() + b"\0" + bytes.fromhex(file_hash(path)))
     return sha.hexdigest()
@@ -110,6 +110,7 @@ def run_guest(job, prepared, app, miso, toolsha):
     shutil.copytree(job / "inputs", shared / "inputs")
     for name in ("guest-stage.sh", "guest.py"):
         shutil.copyfile(HERE / name, shared / name)
+    shutil.copyfile(ROOT / "ci/acceptance/helpers/time-machine-state.py", shared / "time-machine-state.py")
     shutil.copyfile(miso, shared / "miso")
     (shared / "miso.sha256").write_text(toolsha + "\n")
     shutil.copyfile(migration, shared / "screen-policy-migration.json")

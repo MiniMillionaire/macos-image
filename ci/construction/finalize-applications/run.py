@@ -18,6 +18,7 @@ def main():
     parser.add_argument("--attempt", required=True, type=int)
     parser.add_argument("--request", required=True)
     parser.add_argument("--runs-directory", required=True, type=Path)
+    parser.add_argument("--reuse-stopped", help="Prior incomplete request under this same registered 07")
     phase = parser.add_mutually_exclusive_group()
     phase.add_argument("--prepare-only", action="store_true")
     phase.add_argument("--through-policy", action="store_true")
@@ -51,7 +52,12 @@ def main():
             require(prepared["source"] == identity, "Prepared image belongs to another source")
         else:
             job.mkdir(mode=0o700)
-            prepared = prepare(job, producer, bottle, app, identity, data)
+            reuse = None
+            if args.reuse_stopped:
+                require(re.fullmatch(r"(?:local-)?[1-9][0-9]*-[1-9][0-9]*", args.reuse_stopped) and
+                        args.reuse_stopped != args.request, "Invalid stopped recovery source")
+                reuse = rooted(slot, args.reuse_stopped)
+            prepared = prepare(job, producer, bottle, app, identity, data, reuse)
         if args.prepare_only:
             print(record)
             return
