@@ -15,6 +15,7 @@ permissions:
 
 concurrency:
   group: m5-image-acceptance
+  queue: max
   cancel-in-progress: false
 
 jobs:
