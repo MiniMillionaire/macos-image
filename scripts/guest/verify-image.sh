@@ -136,6 +136,13 @@ verify_slim() {
     echo 'Rosetta Cryptex is mounted' >&2
     exit 1
   fi
+  if [[ ${BASE_SECURITY_PROFILE:-legacy} == stock-protections-no-screen-recording ]]; then
+    if pkgutil --pkg-info com.apple.pkg.RosettaUpdateAuto >/dev/null 2>&1 || [[ -e /Library/Apple/usr/libexec/oah/libRosettaRuntime ]]; then
+      echo 'Rosetta is installed' >&2
+      exit 1
+    fi
+    return
+  fi
   set +e
   /usr/bin/arch -x86_64 /usr/bin/true >/dev/null 2>&1
   x86_status=$?
