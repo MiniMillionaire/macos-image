@@ -1,4 +1,5 @@
 import contextlib
+import ctypes
 import ipaddress
 import json
 import os
@@ -29,12 +30,22 @@ def stop(tart, env, name, process):
     return state
 
 
+def clone_probe(disk, destination):
+    require(disk.stat().st_dev == destination.parent.stat().st_dev, "Public-key probe must share the guest disk volume")
+    clonefile = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True).clonefile
+    clonefile.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int)
+    clonefile.restype = ctypes.c_int
+    if clonefile(os.fsencode(disk), os.fsencode(destination), 0) != 0:
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), destination)
+
+
 def host_pin(disk, helper, directory, process):
     key = directory / "known_hosts"
     for _ in range(36):
         require(process.poll() is None, "Guest exited before SSH became available")
         clone = directory / "host-key-probe.img"
-        command("/bin/cp", "-c", disk, clone)
+        clone_probe(disk, clone)
         try:
             require(not os.path.samefile(disk, clone), "Public-key probe overlaps running disk")
             result = subprocess.run([sys.executable, str(helper), str(clone)], stdout=subprocess.PIPE)
@@ -73,7 +84,7 @@ def boot_stage(tart, env, vm, disk, pin_helper, shared, evidence, mode, *, self_
                 time.sleep(2)
             else:
                 raise ValueError("Guest SSH key exchange did not become available")
-            with tempfile.TemporaryDirectory(prefix="pin-", dir=evidence.parent) as temporary:
+            with tempfile.TemporaryDirectory(prefix="pin-", dir=env["TART_HOME"]) as temporary:
                 alias, known = host_pin(disk, pin_helper, Path(temporary), process)
                 require(keys == {tuple(known.read_bytes().split()[1:])}, "Guest public key differs from its APFS clone")
                 askpass = Path(__file__).resolve().parents[2] / "acceptance/helpers/askpass.sh"

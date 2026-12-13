@@ -28,6 +28,22 @@ from software_volume import Volume
 from source_inventory import CONFIGS, PREFIX, check_row, check_tree, link_semantics
 
 
+class PublicKeyProbeTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "APFS clonefile")
+    def test_probe_is_an_exclusive_independent_clone(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            disk, probe = root/"disk.img", root/"probe.img"
+            disk.write_bytes(b"guest")
+            factory_vm.clone_probe(disk, probe)
+            self.assertFalse(disk.samefile(probe))
+            probe.write_bytes(b"probe")
+            self.assertEqual(disk.read_bytes(), b"guest")
+            with self.assertRaises(FileExistsError):
+                factory_vm.clone_probe(disk, probe)
+            self.assertEqual(probe.read_bytes(), b"probe")
+
+
 class AttachedDataTests(unittest.TestCase):
     def setUp(self):
         self.uuid = "2B7AE248-C93A-49BF-B738-4CABDA4D45BB"
