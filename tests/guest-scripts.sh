@@ -40,12 +40,24 @@ case ${0##*/} in
     esac
     ;;
   diskutil)
-    if [[ "$1 $2" == 'list -plist' ]]; then
-      cat "$MOCK_STATE/layout.plist"
-    else
-      printf '%s\n' "$*" > "$MOCK_STATE/resize-attempt"
-      exit "${MOCK_RESIZE_STATUS:-0}"
-    fi
+    case "$*" in
+      'list -plist physical') cat "$MOCK_STATE/layout.plist" ;;
+      'info -plist disk0s2'|'info -plist disk0s3')
+        offset=${MOCK_SYSTEM_START:-525336576}
+        [[ $3 == disk0s2 ]] || offset=${MOCK_RECOVERY_START:-114631314944}
+        printf '<plist><dict><key>PartitionMapPartitionOffset</key><integer>%s</integer></dict></plist>\n' "$offset"
+        ;;
+      'apfs resizeContainer disk0s2 limits -plist')
+        size=$(plutil -extract AllDisksAndPartitions.0.Partitions.1.Size raw "$MOCK_STATE/layout.plist")
+        printf '<plist><dict><key>Type</key><string>APFSPhysicalStore</string><key>CurrentSize</key><integer>%s</integer><key>ContainerCurrentSize</key><integer>%s</integer></dict></plist>\n' "$size" "${MOCK_CONTAINER_SIZE:-$size}"
+        ;;
+      'apfs resizeContainer disk0s2 0')
+        printf '%s\n' "$*" > "$MOCK_STATE/resize-attempt"
+        [[ ${MOCK_RESIZE_STATUS:-0} == 0 ]] || exit 1
+        plutil -replace AllDisksAndPartitions.0.Partitions.1.Size -integer "${MOCK_GROWN_SIZE:-114105976832}" "$MOCK_STATE/layout.plist"
+        ;;
+      *) exit 1 ;;
+    esac
     ;;
   sudo)
     if [[ $1 == -n ]]; then
@@ -104,19 +116,25 @@ expect_failure env MOCK_LABEL= HOME="$test_dir/home" \
   /bin/bash "$root_dir/scripts/guest/prepare-software-update.sh"
 cat > "$test_dir/layout.plist" <<'PLIST'
 <?xml version="1.0"?><plist version="1.0"><dict><key>AllDisksAndPartitions</key><array><dict>
-<key>Size</key><integer>120000000000</integer><key>Partitions</key><array>
+<key>DeviceIdentifier</key><string>disk0</string><key>Size</key><integer>120000000000</integer><key>Partitions</key><array>
 <dict><key>Content</key><string>Apple_APFS_ISC</string><key>Size</key><integer>524288000</integer></dict>
 <dict><key>Content</key><string>Apple_APFS</string><key>Size</key><integer>44107005952</integer><key>DeviceIdentifier</key><string>disk0s2</string></dict>
-<dict><key>Content</key><string>Apple_APFS_Recovery</string><key>Size</key><integer>5368668160</integer></dict>
+<dict><key>DeviceIdentifier</key><string>disk0s3</string><key>Content</key><string>Apple_APFS_Recovery</string><key>Size</key><integer>5368668160</integer></dict>
 </array></dict></array></dict></plist>
 PLIST
 cp "$test_dir/layout.plist" "$MOCK_STATE/layout.plist"
 TARGET_DISK_SIZE_GB=120 /bin/bash "$root_dir/scripts/guest/grow-filesystem.sh"
 test "$(cat "$MOCK_STATE/resize-attempt")" = 'apfs resizeContainer disk0s2 0'
 /bin/rm "$MOCK_STATE/resize-attempt"
-plutil -replace AllDisksAndPartitions.0.Partitions.1.Size -integer 114107002880 "$MOCK_STATE/layout.plist"
 TARGET_DISK_SIZE_GB=120 /bin/bash "$root_dir/scripts/guest/grow-filesystem.sh"
 test ! -e "$MOCK_STATE/resize-attempt"
+expect_failure env MOCK_CONTAINER_SIZE=44107005952 TARGET_DISK_SIZE_GB=120 /bin/bash "$root_dir/scripts/guest/grow-filesystem.sh"
+expect_failure env MOCK_RECOVERY_START=114600000000 TARGET_DISK_SIZE_GB=120 /bin/bash "$root_dir/scripts/guest/grow-filesystem.sh"
+test ! -e "$MOCK_STATE/resize-attempt"
+cp "$test_dir/layout.plist" "$MOCK_STATE/layout.plist"
+expect_failure env MOCK_GROWN_SIZE=45000000000 TARGET_DISK_SIZE_GB=120 /bin/bash "$root_dir/scripts/guest/grow-filesystem.sh"
+test -e "$MOCK_STATE/resize-attempt"
+/bin/rm "$MOCK_STATE/resize-attempt"
 for fault in wrong-size missing-recovery extra-partition extra-disk; do
   cp "$test_dir/layout.plist" "$MOCK_STATE/layout.plist"
   case $fault in
