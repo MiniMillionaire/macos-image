@@ -3,7 +3,7 @@
     "product_version": "26.6",
     "product_build": "25G72"
   },
-  "selected_count": 157,
+  "selected_count": 156,
   "entries": [
     {
       "sha256": "136335439334A7698016A0D324DE72284E079D7B5220BB8FBD747816EEBEBACA",
@@ -240,7 +240,7 @@
     },
     {
       "sha256": "73C176434F1BC6D5ADF45B0E76E727287C8DE57616C1E6E6141A2B2CBC7D8E4C",
-      "included": true
+      "excluded": "expired or invalid at classification time"
     },
     {
       "sha256": "18F1FC7F205DF8ADDDEB7FE007DD57E3AF375A9C4D8D73546BF4F1FED1E18D35",

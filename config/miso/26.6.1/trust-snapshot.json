@@ -7,12 +7,12 @@
     {
       "path": "System/Library/Keychains/SystemRootCertificates.keychain",
       "bytes": 342288,
-      "sha256": "4d0d58b9e80c2b42a4647c6de5b90d64325ac72a418f768c25bfa29b969dc4df"
+      "sha256": "acaa54b1420b8fc0f9a7321ea6a6462dd81e61a3ea7a2f2780f831349506c7c7"
     },
     {
       "path": "System/Library/Keychains/SystemTrustSettings.plist",
       "bytes": 62188,
-      "sha256": "81201f2a8c9bbe75191cb2d3d40deed893872f7e3b4ed34d85a02b2d42f5477a"
+      "sha256": "705607222e0e07bdd6e671caccbaaceb17162829aa43bfca3c2774fdaf759201"
     },
     {
       "path": "System/Library/Security/Certificates.bundle/Contents/Resources/AnalyticsSamplingRates.plist",
