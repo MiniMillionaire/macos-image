@@ -17,6 +17,6 @@ Follow `ruby` with `packages`, `taps`, and `gcm`, each with a new output directo
 
 ## Unattended continuation
 
-A successful **Verify stopped Base bottles** run triggers **Verify Base application stages** on the same serialized macOS runner. The consumer verifies the producer attempt and GitHub artifact digest, compares the retained checkpoint and carrier stamp, and clones the stopped carrier on APFS. It verifies the recipe in the carrier, runs the application stages in the disconnected factory and cold-boots an independent clone for runtime checks. The original 03 stays stopped.
+A successful **Verify stopped Base bottles** run triggers **Verify Base application stages** on the same serialized macOS runner. The consumer verifies the producer attempt and GitHub artifact digest, compares the retained checkpoint and carrier stamp, and clones the stopped carrier on APFS. It pins SSH to the public key from a read-only Data volume on a separate APFS disk clone. It verifies the recipe in the carrier, runs the application stages in the disconnected factory and cold-boots an independent clone for runtime checks. The original 03 stays stopped.
 
 The runner retains the factory and stage and runtime receipts under the bottle producer's `applications/` directory. GitHub receives the small `applications-<run>-<attempt>` receipt. Repeated deliveries validate the completed result at the same checkpoint. For an incomplete attempt, dispatch **Verify Base application stages** with the successful bottle run ID and attempt to build a fresh clone.

@@ -225,21 +225,22 @@ def main():
     parser = argparse.ArgumentParser()
     for key in ("run","attempt"):
         parser.add_argument("--"+key, type=int, required=True)
-    for key in ("runs-directory","miso","ssh-pin-helper"):
+    for key in ("runs-directory","miso"):
         parser.add_argument("--"+key, type=Path, required=True)
     parser.add_argument("--request", required=True)
     parser.add_argument("--receipt-path", type=Path, required=True)
     parser.add_argument("--retry-incomplete", action="store_true")
     args = parser.parse_args()
     request = args.request
+    helper = BOTTLES/"guest-public-key.py"
     require(re.fullmatch(r"(?:local-)?[1-9][0-9]*-[1-9][0-9]*", request) and os.geteuid() != 0 and
-            file_hash(args.miso) == MISO_SHA and file_hash(args.ssh_pin_helper) == PIN_SHA, "Wrong workflow request or release tools")
+            file_hash(args.miso) == MISO_SHA and file_hash(helper) == PIN_SHA, "Wrong workflow request or release tools")
     source, receipt, binding = source_checkpoint(args.runs_directory.resolve(strict=True), args.run, args.attempt,
                                                 os.environ.get("TRUSTED_ACTOR") or "cocoa-xu")
     implementation = hashlib.sha256()
     for path in sorted([*HERE.glob("*.py"), *HERE.glob("*.sh"), HERE/"probe.rb",
                         BOTTLES/"factory_vm.py", BOTTLES/"software_common.py", BOTTLES/"carrier_stage.py",
-                        BOTTLES/"run-stage.py", BOTTLES/"consume-checkpoint.py"]):
+                        BOTTLES/"run-stage.py", BOTTLES/"consume-checkpoint.py", helper]):
         implementation.update(path.name.encode() + b"\0" + bytes.fromhex(file_hash(path)))
     binding["implementationSHA256"] = implementation.hexdigest()
     for key in ("GH_TOKEN","GITHUB_TOKEN","SSH_AUTH_SOCK","MISO_ROOT_COMMAND"):
@@ -248,7 +249,7 @@ def main():
     require(profile in ("26.6", "26.6.1"), "Unsupported Base application profile")
     os.environ["GUEST_PASSWORD"] = upstream.read_json(BOTTLES.parents[2]/"config/miso"/profile/"image.json")["password"]
     marker = continue_once(source, request, binding, args.retry_incomplete,
-                           lambda job: build(source, receipt, job, args.miso, args.ssh_pin_helper))
+                           lambda job: build(source, receipt, job, args.miso, helper))
     args.receipt_path.write_text(str(marker)+"\n")
 
 
