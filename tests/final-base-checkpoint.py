@@ -1,4 +1,7 @@
 import json
+import importlib.util
+import plistlib
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -9,6 +12,10 @@ import uuid
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci/construction/finalize-applications"))
 import finish
 import guest
+helper = Path(__file__).resolve().parents[1] / "ci/acceptance/helpers/time-machine-state.py"
+spec = importlib.util.spec_from_file_location("time_machine_state", helper)
+time_machine = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(time_machine)
 
 
 class FinalBaseTest(unittest.TestCase):
@@ -65,6 +72,19 @@ class FinalBaseTest(unittest.TestCase):
                        beforeSHA256="a"*64, afterSHA256="b"*64)
         self.assertTrue(guest.verified_migration(changed, self.target))
         self.assertFalse(guest.verified_migration(dict(changed, readonlyVerified=False), self.target))
+
+    def test_apple_unconfigured_destination_output(self):
+        empty = subprocess.CompletedProcess([], 0, plistlib.dumps({}), b"")
+        no_destination = subprocess.CompletedProcess([], 0, b"tmutil: No destinations configured.\n", b"")
+        self.assertEqual(time_machine.destinations(empty, no_destination), 0)
+        idle = subprocess.CompletedProcess([], 0, plistlib.dumps({"Running":False}), b"")
+        time_machine.inactive(idle)
+        for bad in (subprocess.CompletedProcess([], 1, b"", b"Not permitted"),
+                    subprocess.CompletedProcess([], 0, b"", b"")):
+            with self.assertRaises(ValueError):
+                time_machine.destinations(empty, bad)
+        with self.assertRaises(ValueError):
+            time_machine.inactive(subprocess.CompletedProcess([], 0, plistlib.dumps({"Running": True}), b""))
 
     def test_rejects_pregrants(self):
         p = self.path / "security.json"

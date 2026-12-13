@@ -2,7 +2,6 @@
 import json
 import os
 import plistlib
-import re
 import subprocess
 
 
@@ -11,31 +10,21 @@ def command(*args):
                           env=dict(os.environ, LC_ALL="C", LANG="C"), timeout=30)
 
 
-def destinations(reply):
-    body = reply.stdout.strip()
-    notice = (reply.stderr + b"\n" + body).strip()
-    if reply.returncode in (0, 1) and notice in (b"tmutil: No destinations configured.", b"No destinations configured."):
-        return 0
-    if reply.returncode == 0 and not reply.stderr.strip() and body:
-        data = plistlib.loads(body)
-        if data == []:
-            return 0
-        if isinstance(data, dict) and data.get("Destinations") == []:
-            return 0
-    raise ValueError(f"Time Machine could not confirm zero destinations (exit {reply.returncode})")
+def destinations(xml, plain):
+    no_destinations = b"tmutil: No destinations configured."
+    if (xml.returncode != 0 or xml.stderr.strip() or plain.returncode != 0 or plain.stderr.strip() or
+            plain.stdout.strip() != no_destinations):
+        raise ValueError("Time Machine did not confirm zero destinations")
+    if plistlib.loads(xml.stdout) not in ({}, [], {"Destinations":[]}):
+        raise ValueError("The destination property list is not empty")
+    return 0
 
 
 def inactive(reply):
     if reply.returncode or reply.stderr.strip():
         raise ValueError(f"Could not check the current backup (exit {reply.returncode})")
-    try:
-        state = plistlib.loads(reply.stdout)
-        stopped = state.get("Running") in (0, False, "0")
-    except plistlib.InvalidFileException:
-        text = reply.stdout.decode().strip()
-        stopped = (re.fullmatch(r"Backup session status:\s*\{[^{}]*\}", text, re.S) and
-                   re.findall(r"(?m)^\s*Running\s*=\s*(\d+)\s*;", text) == ["0"])
-    if not stopped:
+    running = plistlib.loads(reply.stdout)["Running"]
+    if running is not False and not (type(running) is int and running == 0):
         raise ValueError("Time Machine did not confirm an inactive backup")
 
 
@@ -48,8 +37,8 @@ def inspect():
         mode = "unconfigured"
     else:
         raise ValueError("Time Machine automatic backup is enabled or unreadable")
-    count = destinations(command("/usr/bin/tmutil", "destinationinfo", "-X"))
-    inactive(command("/usr/bin/tmutil", "status"))
+    count = destinations(command("/usr/bin/tmutil", "destinationinfo", "-X"), command("/usr/bin/tmutil", "destinationinfo"))
+    inactive(command("/usr/bin/tmutil", "status", "-X"))
     return {"mode":mode, "configuredDestinations":count, "backupRunning":False}
 
 
