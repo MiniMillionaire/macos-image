@@ -42,8 +42,8 @@ build {
   sources = ["source.tart-cli.resize"]
 
   provisioner "shell" {
-    timeout = "5m"
-    environment_vars = ["TARGET_DISK_SIZE_GB=${var.disk_size_gb}"]
-    script = "scripts/guest/verify-resize.sh"
+    timeout          = "5m"
+    environment_vars = ["TARGET_DISK_SIZE_GB=${var.disk_size_gb}", "APFS_RESIZE_ACTION=verify"]
+    script           = "scripts/guest/grow-filesystem.sh"
   }
 }

@@ -39,6 +39,11 @@ case ${0##*/} in
         ;;
     esac
     ;;
+  df)
+    [[ "$*" == '-k /System/Volumes/Data' ]]
+    printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/disk1 %s 1 1 1%% /System/Volumes/Data\n' "${MOCK_DATA_KIB:-111431618}"
+    ;;
+  sleep) exit 1 ;;
   diskutil)
     case "$*" in
       'list -plist physical') cat "$MOCK_STATE/layout.plist" ;;
@@ -128,10 +133,23 @@ test "$(cat "$MOCK_STATE/resize-attempt")" = 'apfs resizeContainer disk0s2 0'
 /bin/rm "$MOCK_STATE/resize-attempt"
 TARGET_DISK_SIZE_GB=120 /bin/bash "$root_dir/scripts/guest/grow-filesystem.sh"
 test ! -e "$MOCK_STATE/resize-attempt"
+ln -s mock "$test_dir/bin/df"
+ln -s mock "$test_dir/bin/sleep"
+mkdir "$test_dir/upload"
+cp "$root_dir/scripts/guest/grow-filesystem.sh" "$test_dir/upload/script_123.sh"
+TARGET_DISK_SIZE_GB=120 APFS_RESIZE_ACTION=verify /bin/bash "$test_dir/upload/script_123.sh"
+TARGET_DISK_SIZE_GB=120 /bin/bash "$root_dir/scripts/guest/verify-resize.sh"
+expect_failure env MOCK_DATA_KIB=104000000 TARGET_DISK_SIZE_GB=120 APFS_RESIZE_ACTION=verify /bin/bash "$test_dir/upload/script_123.sh"
+expect_failure env MOCK_DATA_KIB=120000000 TARGET_DISK_SIZE_GB=120 APFS_RESIZE_ACTION=verify /bin/bash "$test_dir/upload/script_123.sh"
+expect_failure env MOCK_CONTAINER_SIZE=44107005952 TARGET_DISK_SIZE_GB=120 APFS_RESIZE_ACTION=verify /bin/bash "$test_dir/upload/script_123.sh"
+test ! -e "$MOCK_STATE/resize-attempt"
 expect_failure env MOCK_CONTAINER_SIZE=44107005952 TARGET_DISK_SIZE_GB=120 /bin/bash "$root_dir/scripts/guest/grow-filesystem.sh"
 expect_failure env MOCK_RECOVERY_START=114600000000 TARGET_DISK_SIZE_GB=120 /bin/bash "$root_dir/scripts/guest/grow-filesystem.sh"
 test ! -e "$MOCK_STATE/resize-attempt"
 cp "$test_dir/layout.plist" "$MOCK_STATE/layout.plist"
+expect_failure env TARGET_DISK_SIZE_GB=120 APFS_RESIZE_ACTION=verify /bin/bash "$test_dir/upload/script_123.sh"
+test ! -e "$MOCK_STATE/resize-attempt"
+/bin/rm "$test_dir/bin/sleep" "$test_dir/bin/df"
 expect_failure env MOCK_GROWN_SIZE=45000000000 TARGET_DISK_SIZE_GB=120 /bin/bash "$root_dir/scripts/guest/grow-filesystem.sh"
 test -e "$MOCK_STATE/resize-attempt"
 /bin/rm "$MOCK_STATE/resize-attempt"
@@ -150,6 +168,24 @@ cp "$test_dir/layout.plist" "$MOCK_STATE/layout.plist"
 expect_failure env TARGET_DISK_SIZE_GB=120 MOCK_RESIZE_STATUS=1 /bin/bash "$root_dir/scripts/guest/grow-filesystem.sh"
 test -e "$MOCK_STATE/resize-attempt"
 /bin/rm "$MOCK_STATE/resize-attempt"
+
+python3 - "$root_dir" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+for template in ("xcode", "upgrade-macos", "update-macos", "resize"):
+    content = (root / f"templates/{template}.pkr.hcl").read_text()
+    blocks = re.findall(r'  provisioner "shell" \{.*?\n  \}', content, re.S)
+    actions = []
+    for block in blocks:
+        if "APFS_RESIZE_ACTION=" in block:
+            assert re.search(r'script\s*= "scripts/guest/grow-filesystem.sh"', block), template
+            assert "TARGET_DISK_SIZE_GB=" in block, template
+            actions.append(re.search(r'APFS_RESIZE_ACTION=(grow|verify)"', block).group(1))
+    assert actions == (["verify"] if template == "resize" else ["grow", "verify"]), template
+PY
 
 for script in configure-vanilla.sh prepare-native.sh; do
   expect_failure env EXPECTED_VERSION=0 EXPECTED_BUILD=25G83 /bin/bash "$root_dir/scripts/guest/$script"
