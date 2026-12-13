@@ -62,20 +62,27 @@ build {
   sources = ["source.tart-cli.update"]
 
   provisioner "shell" {
+    timeout          = "15m"
+    environment_vars = ["TARGET_DISK_SIZE_GB=${var.disk_size_gb}", "APFS_RESIZE_ACTION=grow"]
+    script           = "scripts/guest/grow-filesystem.sh"
+  }
+
+  provisioner "shell" {
+    timeout          = "15m"
+    environment_vars = ["TARGET_DISK_SIZE_GB=${var.disk_size_gb}", "APFS_RESIZE_ACTION=verify"]
+    script           = "scripts/guest/grow-filesystem.sh"
+  }
+
+  provisioner "shell" {
     timeout = "15m"
     environment_vars = [
       "EXPECTED_BUILD=${var.expected_build}",
       "EXPECTED_VERSION=${var.expected_version}",
       "SOURCE_BUILD=${var.source_build}",
       "SOURCE_VERSION=${var.source_version}",
-      "TARGET_DISK_SIZE_GB=${var.disk_size_gb}",
       "UPDATE_TITLE=${var.update_title}",
     ]
-    scripts = [
-      "scripts/guest/grow-filesystem.sh",
-      "scripts/guest/verify-resize.sh",
-      "scripts/guest/prepare-software-update.sh",
-    ]
+    script = "scripts/guest/prepare-software-update.sh"
   }
 
   provisioner "shell" {

@@ -75,11 +75,14 @@ build {
 
   provisioner "shell" {
     timeout          = "10m"
-    environment_vars = ["TARGET_DISK_SIZE_GB=${var.disk_size_gb}"]
-    scripts = [
-      "scripts/guest/grow-filesystem.sh",
-      "scripts/guest/verify-resize.sh",
-    ]
+    environment_vars = ["TARGET_DISK_SIZE_GB=${var.disk_size_gb}", "APFS_RESIZE_ACTION=grow"]
+    script           = "scripts/guest/grow-filesystem.sh"
+  }
+
+  provisioner "shell" {
+    timeout          = "10m"
+    environment_vars = ["TARGET_DISK_SIZE_GB=${var.disk_size_gb}", "APFS_RESIZE_ACTION=verify"]
+    script           = "scripts/guest/grow-filesystem.sh"
   }
 
   provisioner "file" {
