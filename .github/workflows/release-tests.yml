@@ -10,6 +10,7 @@ on:
       - .github/workflows/offline-release-continuation.yml
       - .github/workflows/release-image.yml
       - ci/acceptance/helpers/guest.sh
+      - ci/acceptance/helpers/bootstrap-runtime.sh
       - ci/acceptance/helpers/vnc-smoke.c
       - ci/acceptance/helpers/xcode-gui.sh
       - ci/acceptance/helpers/accessibility-layout.sh
@@ -30,7 +31,12 @@ on:
       - ci/offline-image.sh
       - ci/offline-profile.sh
       - ci/release-image.sh
+      - config/miso/26.6/base.json
+      - config/miso/26.6/profile.json
+      - config/miso/26.6.1/base.json
+      - config/miso/26.6.1/profile.json
       - tests/acceptance-guards.sh
+      - tests/bootstrap-runtime.sh
       - tests/acceptance-no-screen-capture.sh
       - tests/accepted-candidate-promotion.sh
       - tests/local-acceptance-record.sh
@@ -53,6 +59,7 @@ jobs:
           persist-credentials: false
       - run: /bin/bash tests/release-image.sh
       - run: /bin/bash tests/acceptance-guards.sh
+      - run: /bin/bash tests/bootstrap-runtime.sh
       - run: /bin/bash tests/acceptance-no-screen-capture.sh
       - run: python3 tests/screen-sharing-policy.py
       - run: node tests/desktop-windows.js

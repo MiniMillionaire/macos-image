@@ -10,6 +10,7 @@
   "diskBytes": 68719476736,
   "repository": "ghcr.io/minimillionaire/macos-tahoe",
   "inspectBasePolicy": true,
+  "homebrewCommit": "80d61bb6f2b3fcd63005e14c4bd5752ca7a81cf1",
   "policySource": {
     "version": "26.6.2",
     "build": "25G83"

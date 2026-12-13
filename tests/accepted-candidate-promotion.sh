@@ -62,7 +62,7 @@ jq -n --arg reference "$EXPECTED_REFERENCE" --arg runs "https://github.com/$GITH
    runtime:{exitCode:0,vmStopped:true,sourceUnchanged:true,rosettaInstalled:false,manualGuestRepair:false,
      bootEvents:{acceptance:2},authenticationAndInputVerified:true,
      checks:["health-boot-1","health-boot-2","original-requirements","compile","health","final-desktop",
-       "credential-rotation-before-cold-boot","credential-rotation-after-cold-boot","base-tools","tcc","safari"]}}' \
+       "credential-rotation-before-cold-boot","credential-rotation-after-cold-boot","base-tools","bootstrap-runtime","tcc","safari"]}}' \
   > "$fixture/original.json"
 record="$fixture/acceptance.json"
 promote() { /bin/bash "$root/ci/promote-offline-image.sh" "$record"; }
@@ -71,10 +71,10 @@ reject() {
   [[ ! -f "$HOME/writes" ]] || exit 1
 }
 for change in '.acceptanceRun += "9"' '.acceptanceAttempt = "2"' '.buildRun += "1"' '.buildCandidate = "100-1"' \
-  '.profile = "26.6.1"' '.target.build = "25G76"' '.variant = "vanilla"' '.reference += "a"' \
+  '.profile = "26.6.1"' '.target.build = "25G76"' '.target.version = "26.6.1"' '.variant = "vanilla"' '.reference += "a"' \
   '.runtime.bootEvents.acceptance = 1' '.runtime.exitCode = 1' '.runtime.vmStopped = false' \
   '.runtime.sourceUnchanged = false' '.runtime.review = {accepted:true}' '.runtime.manualGuestRepair = true' \
-  '.runtime.checks -= ["tcc"]' '.runtime.checks -= ["credential-rotation-after-cold-boot"]'; do
+  '.runtime.checks -= ["bootstrap-runtime"]' '.runtime.checks -= ["tcc"]' '.runtime.checks -= ["credential-rotation-after-cold-boot"]'; do
   jq "$change" "$fixture/original.json" > "$record"
   reject "$change"
 done
@@ -89,6 +89,18 @@ promote
 promote
 [[ $(wc -l < "$HOME/writes") -eq 1 && $(cat "$HOME/tag") == "${EXPECTED_REFERENCE##*@}" ]]
 printf 'PASS: publication requires this accepted candidate and safely retries the same digest.\n'
+(
+  export IMAGE_PROFILE=26.6.1 PUBLISHED_TAG=26.6.1
+  rm "$HOME/tag" "$HOME/writes"
+  jq '.profile = "26.6.1" | .target = {version:"26.6.1",build:"25G76"}' "$fixture/original.json" > "$fixture/base-26.6.1.json"
+  for change in '.runtime.checks -= ["bootstrap-runtime"]' '.target.build = "25G72"' '.target.version = "26.6"'; do
+    jq "$change" "$fixture/base-26.6.1.json" > "$record"
+    reject "$change"
+  done
+  cp "$fixture/base-26.6.1.json" "$record"
+  promote
+  [[ $(cat "$HOME/tag") == "${EXPECTED_REFERENCE##*@}" ]]
+)
 export BUILD_RUN_ATTEMPT=3 MACOS_VERSION=26.6 IMAGE_TYPE=base XCODE_FLAVOR=full
 jq -n --arg repo "$GITHUB_REPOSITORY" --arg actor "$GITHUB_ACTOR" '
   {id:100,repository:{full_name:$repo},head_repository:{full_name:$repo},status:"completed",
@@ -115,20 +127,26 @@ for change in '.conclusion = "failure"' '.status = "in_progress"' '.actor.login 
   source_check "$change" true rejected
 done
 printf 'PASS: only the trusted successful build attempt enters acceptance for publication.\n'
-export VARIANT=xcode XCODE_VERSION=27.2 PUBLISHED_TAG=26.6-xcode27.2
-for XCODE_FLAVOR in full slim; do
-  export XCODE_FLAVOR
-  package=xcode
-  if [[ "$XCODE_FLAVOR" == slim ]]; then package=slim-xcode; fi
-  EXPECTED_REFERENCE="ghcr.io/minimillionaire/macos-tahoe-$package@${EXPECTED_REFERENCE##*@}"
-  rm -f "$HOME/tag" "$HOME/writes"
-  jq --arg ref "$EXPECTED_REFERENCE" --arg flavor "$XCODE_FLAVOR" '
-    .variant="xcode" | .reference=$ref | .xcodeFlavor=$flavor |
-    .runtime.checks += ["runtime-startup","xcode-tools","xcode-gui"]' "$fixture/original.json" > "$record"
-  reject mismatched-xcode-config
-  jq --arg flavor "$XCODE_FLAVOR" '.xcodeConfiguration = {flavor:$flavor}' "$record" > "$fixture/xcode.json"
-  cp "$fixture/xcode.json" "$record"
-  promote
-  [[ $(cat "$HOME/tag") == "${EXPECTED_REFERENCE##*@}" ]]
+export VARIANT=xcode XCODE_VERSION=27.2
+for base in "$fixture/original.json" "$fixture/base-26.6.1.json"; do
+  IMAGE_PROFILE=$(jq -r .profile "$base")
+  PUBLISHED_TAG="$IMAGE_PROFILE-xcode27.2"
+  for XCODE_FLAVOR in full slim; do
+    export XCODE_FLAVOR
+    package=xcode
+    if [[ "$XCODE_FLAVOR" == slim ]]; then package=slim-xcode; fi
+    EXPECTED_REFERENCE="ghcr.io/minimillionaire/macos-tahoe-$package@${EXPECTED_REFERENCE##*@}"
+    rm -f "$HOME/tag" "$HOME/writes"
+    jq --arg ref "$EXPECTED_REFERENCE" --arg flavor "$XCODE_FLAVOR" '
+      .variant="xcode" | .reference=$ref | .xcodeFlavor=$flavor |
+      .runtime.checks += ["runtime-startup","xcode-tools","xcode-gui"]' "$base" > "$record"
+    reject mismatched-xcode-config
+    jq --arg flavor "$XCODE_FLAVOR" '.xcodeConfiguration = {flavor:$flavor}' "$record" > "$fixture/xcode.json"
+    jq '.runtime.checks -= ["bootstrap-runtime"]' "$fixture/xcode.json" > "$record"
+    reject missing-bootstrap-runtime
+    cp "$fixture/xcode.json" "$record"
+    promote
+    [[ $(cat "$HOME/tag") == "${EXPECTED_REFERENCE##*@}" ]]
+  done
 done
 printf 'PASS: Xcode Full and Slim each require the selected MISO configuration and repository.\n'

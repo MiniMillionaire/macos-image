@@ -44,6 +44,12 @@ Xcode component installation, and the same functional acceptance scripts.
 Both native routes apply the declared image system policy to a separate parent
 clone before its first boot, renewing the inherited Gatekeeper rearm timestamp.
 
+For Tahoe 25G72 and 25G76, Base and Xcode acceptance runs the pinned Homebrew
+and its bundled Portable Ruby on the first boot. The profile pins the Homebrew
+commit, the Base configuration pins its release, and that commit identifies the
+Portable Ruby version. Promotion requires the successful `bootstrap-runtime`
+check in the acceptance receipt.
+
 Use **Re-run failed jobs** on the same runner to reuse an unchanged completed
 construction or acceptance. The durable recipe must still match the commit,
 profile, MISO version and publication mode. An interrupted construction restarts

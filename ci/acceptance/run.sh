@@ -159,6 +159,13 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
     if [[ $(jq -r .vmStarted "$run/cloud/publication.json") == false ]]; then
       [[ "$initial_boot_events" == 1 ]] || exit 1
     fi
+    if [[ "$variant" != vanilla && ( "$expected_version" == 26.6 || "$expected_version" == 26.6.1 ) ]]; then
+      config="$root/config/miso/$expected_version"
+      brew_version=$(jq -er '.homebrewVersion | select(test("^[0-9]+([.][0-9]+){2}$"))' "$config/base.json")
+      brew_commit=$(jq -er --arg build "$expected_build" 'select(.target.build == $build) |
+        .homebrewCommit | select(test("^[a-f0-9]{40}$"))' "$config/profile.json")
+      remote_script bootstrap-runtime "$helpers/bootstrap-runtime.sh" "EXPECTED_BREW=$brew_version" "EXPECTED_BREW_COMMIT=$brew_commit"
+    fi
   fi
   [[ "$boot_events" -eq $((initial_boot_events + boot - 1)) ]] || exit 1
   if [[ "$variant" == xcode && "$boot" == 1 ]]; then

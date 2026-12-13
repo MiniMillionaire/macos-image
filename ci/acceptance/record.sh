@@ -6,6 +6,9 @@ jq -e '.exitCode == 0 and .vmStopped and .sourceUnchanged' "$runtime" >/dev/null
 grep -qx 'credential-rotation-before-cold-boot 0' "$work/runtime/checks.tsv"
 grep -qx 'credential-rotation-after-cold-boot 0' "$work/runtime/checks.tsv"
 grep -qx 'remote-authentication 0' "$work/runtime/checks.tsv"
+if [[ "$IMAGE_TYPE" != vanilla ]] && jq -e '.target.version | . == "26.6" or . == "26.6.1"' "$work/cloud/publication.json" >/dev/null; then
+  grep -qx 'bootstrap-runtime 0' "$work/runtime/checks.tsv"
+fi
 diagnostics='Health and boot checks retained; crash archive not collected.'
 if [[ -s "$work/runtime/diagnostics.tar" ]]; then
   diagnostics='Crash archive and health checks retained in the acceptance artifact.'
