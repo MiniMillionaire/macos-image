@@ -165,7 +165,11 @@ if [[ "$upload" == true ]]; then
     [[ "$parent" =~ ^ghcr\.io/minimillionaire/[a-z0-9-]+@sha256:[0-9a-f]{64}$ ]] || exit 1
     labels+=(--label "dev.macos-image.parent=$parent")
   fi
-  miso bundle push "$source" "$published" --output "$attempt/upload" --concurrency 4 \
+  transfer_flags=(--concurrency 4)
+  if [[ ${MISO_BOUNDED_UPLOAD:-false} == true ]]; then
+    transfer_flags+=(--disk-cache-bytes 0)
+  fi
+  miso bundle push "$source" "$published" --output "$attempt/upload" "${transfer_flags[@]}" \
     "${labels[@]}" > "$attempt/upload.json"
   expected=$(jq -er .reference "$attempt/upload.json")
   [[ "$expected" == "$repository@sha256:"* && "${expected##*@}" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1

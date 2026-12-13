@@ -127,9 +127,16 @@ jobs:
         run: bash ci/release-image.sh build
       - name: Run complete acceptance on an independent local clone
         run: bash ci/release-image.sh accept
+      - name: Install the space-bounded Xcode uploader
+        id: bounded_uploader
+        if: inputs.publish && inputs.image_type == 'xcode' && (inputs.macos_version == '26.6' || inputs.macos_version == '26.6.1')
+        uses: cocoa-xu/miso@v0.5.27
+        with:
+          version: 0.5.32
       - name: Publish accepted image and stable aliases
         if: inputs.publish
         env:
+          MISO_BOUNDED_UPLOAD: ${{ steps.bounded_uploader.outcome == 'success' }}
           MISO_REGISTRY_USERNAME: ${{ github.actor }}
           MISO_REGISTRY_PASSWORD: ${{ github.token }}
         run: bash ci/release-image.sh publish
