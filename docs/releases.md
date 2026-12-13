@@ -31,7 +31,10 @@ For the 26.6 and 26.6.1 Vanilla parents, **Prepare stopped Base bootstrap** on
 `main` builds stages 01 (static) and 02 (Homebrew bootstrap) with MISO 0.5.27.
 The profile's checked-in Vanilla acceptance receipt pins the construction run
 and published OCI digest. The job uses the same parent importer, policy
-inspection and Base recipe generation as the release workflow.
+inspection and Base recipe generation as the release workflow. A complete
+`base prepare` result in `base-software/<build>` under the image cache is
+replayed offline. MISO verifies the target, configuration and input receipts
+before use.
 
 The `bootstrap-<profile>-<run>-<attempt>` artifact contains `checkpoint.json`.
 Its `workspace` is relative to the runner's macos-image storage directory

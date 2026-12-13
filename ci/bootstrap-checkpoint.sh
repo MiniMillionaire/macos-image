@@ -76,7 +76,13 @@ bootstrap_checkpoint() {
     ([.files[] | select(.path == "disk.img") | .bytes] == [$accepted[0].diskShrink.afterBytes])
   ' "$work/vanilla/manifest.json" >/dev/null
   policy
-  software
+  local prepared="$IMAGE_CACHE_ROOT/base-software/$os_build"
+  if [[ -e "$prepared" || -L "$prepared" ]]; then
+    [[ -d "$prepared" && ! -L "$prepared" && -f "$prepared/preparation.json" ]]
+    software --cache "$prepared"
+  else
+    software
+  fi
   base_recipe
   privileged "$miso" base build --source "$work/vanilla" --recipe "$work/recipe.json" \
     --inputs "$work" --output "$work/base" --through-bootstrap > "$evidence/base.json"

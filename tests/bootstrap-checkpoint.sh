@@ -20,6 +20,7 @@ fi
 fixture=$2
 IMAGE_PROFILE=$3
 export FAILURE=$4
+IMAGE_CACHE_ROOT="$fixture/cache"
 work="$fixture/build"
 evidence="$fixture/evidence"
 root="$fixture/project"
@@ -108,9 +109,20 @@ import_parent() {
   fi
 }
 policy() { echo policy >> "$fixture/stages"; }
-software() { echo software >> "$fixture/stages"; }
+software() {
+  if [[ "$os_build" == 25G76 ]]; then
+    [[ "$#" == 2 && "$1" == --cache && "$2" == "$IMAGE_CACHE_ROOT/base-software/$os_build" ]]
+  else
+    [[ "$#" == 0 ]]
+  fi
+  echo software >> "$fixture/stages"
+}
 base_recipe() { echo recipe >> "$fixture/stages"; jq -n --argjson target "$target" '{target:$target}' > "$work/recipe.json"; }
 require_detached() { echo detached >> "$fixture/stages"; }
+if [[ "$os_build" == 25G76 ]]; then
+  mkdir -p "$IMAGE_CACHE_ROOT/base-software/$os_build"
+  touch "$IMAGE_CACHE_ROOT/base-software/$os_build/preparation.json"
+fi
 bootstrap_checkpoint
 [[ $(paste -sd ',' "$fixture/stages") == prepare,import,policy,software,recipe,detached ]]
 cmp "$work/checkpoint.json" "$evidence/checkpoint.json"
