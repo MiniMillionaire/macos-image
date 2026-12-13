@@ -313,6 +313,13 @@ import_parent() {
         --concurrency "${MISO_TRANSFER_CONCURRENCY:-4}" > "$evidence/parent-download.json"
     fi
     source_bytes=$(stat -f %z "$work/parent-download/vm/disk.img")
+    if jq -e '.diskShrink | .afterBytes < .beforeBytes' "$parent/publication.json" >/dev/null; then
+      jq -e -L "$root/ci" 'include "disk-shrink"; valid_disk_shrink' "$parent/disk-shrink.json" >/dev/null || return 1
+      oras manifest fetch "$reference" --output "$evidence/parent-oci-manifest.json" || return 1
+      python3 "$root/ci/published-parent.py" "$parent" "$manifest" "$work/parent-download/vm" \
+        "$evidence/parent-oci-manifest.json" "$reference" > "$evidence/published-parent-manifest.json" || return 1
+      manifest="$evidence/published-parent-manifest.json"
+    fi
     local import_options=(--manifest "$manifest" --output "$work/parent-import")
     if (( source_bytes < required_bytes )); then import_options+=(--disk-bytes "$required_bytes"); fi
     privileged "$miso" bundle import-tart "$work/parent-download/vm" \

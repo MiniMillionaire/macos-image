@@ -31,6 +31,8 @@ on:
       - ci/promote-offline-image.sh
       - ci/image-storage.sh
       - ci/offline-image.sh
+      - ci/published-parent.py
+      - tests/published-parent.py
       - ci/offline-profile.sh
       - ci/release-image.sh
       - config/miso/26.6/base.json
@@ -70,4 +72,5 @@ jobs:
       - run: /bin/bash tests/local-acceptance-record.sh
       - run: /bin/bash tests/offline-publication.sh
       - run: /bin/bash tests/offline-parent-cache.sh
+      - run: python3 tests/published-parent.py
       - run: /bin/bash tests/offline-release-continuation.sh

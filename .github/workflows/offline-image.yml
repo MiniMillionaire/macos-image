@@ -135,6 +135,10 @@ jobs:
           name: offline-${{ inputs.macos_version }}-vanilla-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/offline-evidence/vanilla
           retention-days: 30
+      - uses: oras-project/setup-oras@v2
+        if: inputs.parent_run_id != ''
+        with:
+          version: 1.3.4
       - name: Load parent image
         if: inputs.parent_run_id != ''
         env:
