@@ -67,7 +67,11 @@ def prepare(job, producer, bottle, app, identity, data):
             for name in ("config.json", "nvram.bin", "disk.img"):
                 path, target = rooted(first, name), image / name
                 original = stamp(path)
-                command("/bin/cp", "-p", path, target)
+                if name == "disk.img":
+                    with target.open("xb") as output:
+                        command("/bin/dd", "if=" + str(path), "bs=256k", "conv=sparse", stdout=output)
+                else:
+                    command("/bin/cp", "-p", path, target)
                 require(not path.samefile(target) and stamp(path) == original and path.stat().st_size == target.stat().st_size,
                         "Stopped application disk changed during sparse copy")
                 state[name] = file_hash(target)
