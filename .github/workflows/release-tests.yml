@@ -19,6 +19,9 @@ on:
       - ci/acceptance/final-base.*
       - ci/acceptance/helpers/time-machine-state.py
       - ci/acceptance/stock-*.py
+      - ci/acceptance/stock_ca.py
+      - ci/acceptance/helpers/stock_trust.py
+      - tests/stock-ca.py
       - ci/acceptance/helpers/stock-protections.sh
       - tests/final-base-acceptance.py
       - tests/stock-security.py
@@ -105,6 +108,7 @@ jobs:
       - run: /bin/bash tests/bootstrap-runtime.sh
       - run: /bin/bash tests/acceptance-no-screen-capture.sh
       - run: python3 tests/stock-security.py
+      - run: python3 tests/stock-ca.py
       - run: python3 tests/final-base-acceptance.py
       - run: python3 tests/screen-sharing-policy.py
       - run: node tests/desktop-windows.js

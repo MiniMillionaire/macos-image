@@ -30,6 +30,7 @@ jq -e --slurpfile shrink "$directory/disk-shrink.json" '.diskShrink == $shrink[0
 source "$root/ci/offline-profile.sh"
 security=$(base_security_profile "$profile")
 if [[ "$VARIANT" != vanilla && "$security" != legacy ]]; then
+  /usr/bin/python3 "$root/ci/acceptance/stock_ca.py" "$record" "${profile%/*}"
   jq -e --arg variant "$VARIANT" -f "$root/ci/acceptance/two-boot.jq" "$record" >/dev/null ||
     fail 'The accepted image lacks verified stock protection and construction evidence.'
 fi

@@ -10,15 +10,24 @@ def stock_security:
   (.runtime.securityBoots | type == "array" and length == 2 and
     all(.[]; (.bootSession | session) and .sipEnabled == true and .authenticatedRootEnabled == true and
       .loginUsers == ["admin"] and .sshProbeScreenRecordingAllowed == false) and (map(.bootSession | ascii_downcase) | unique | length == 2)) and
+  (.certificateTrust.profileSnapshotSHA256 | sha) and (.certificateTrust.profileClassificationSHA256 | sha) and
+  (.runtime.certificateBoots | type == "array" and length == 2 and
+    all(.[]; .pythonDefaultMatches == true and .appleRoots == 156 and .rootCount == 188 and
+      (.bundleSHA256 | sha) and (.fingerprintsSHA256 | sha)) and
+    (map(del(.bootSession)) | unique | length == 1)) and
+  (.runtime.certificateBoots | map(.bootSession)) == (.runtime.securityBoots | map(.bootSession)) and
+  .runtime.certificateBoots[0].classificationSHA256 == .certificateTrust.profileClassificationSHA256 and
   (.runtime.stoppedPrivacy | (.dataVolumeUUID | session) and (.stores | keys == ["admin","system"] and
     all(.[]; .explicitAllowCount == 0 and (.databasePresent | type == "boolean") and (.overrideFiles | type == "array")))) and
   (.runtime.timeMachine | (.mode == "explicitly-disabled" or .mode == "unconfigured") and
     .configuredDestinations == 0 and .backupRunning == false) and
-  checked(["time-machine","stock-protections-1","stock-protections-2","base-tools","bootstrap-runtime","safari-service"]) and
+  checked(["stock-trust-1","stock-trust-2","time-machine","stock-protections-1","stock-protections-2","base-tools","bootstrap-runtime","safari-service"]) and
   (if $variant == "base" then (.constructionSHA256 | sha) and .construction.target == .target and
     .construction.baseSecurityProfile == .baseSecurityProfile and .construction.stage == "base-final" and
     .construction.vmStarted == true and .construction.finalStopped == true and
-    (.construction.source.applicationCheckpointSHA256 | sha) and
+    (.construction.source.applicationCheckpointSHA256 | sha) and (.construction.certificateInputsSHA256 | sha) and
+    .runtime.certificateBoots[0].bundleSHA256 == .certificateTrust.bundleSHA256 and
+    .runtime.certificateBoots[0].fingerprintsSHA256 == .certificateTrust.fingerprintsSHA256 and
     (.construction.stages | keys == ["certificates","cleanup","security","settings"] and all(.[];sha))
    else (.parentReference | type == "string" and test("^ghcr[.]io/minimillionaire/macos-tahoe-base@sha256:[a-f0-9]{64}$")) end);
 .runtime.exitCode == 0 and .runtime.manualGuestRepair == false and

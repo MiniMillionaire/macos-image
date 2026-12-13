@@ -57,6 +57,7 @@ if (( $# )); then
 fi
 security=$(base_security_profile "$profile")
 if [[ "$VARIANT" != vanilla && "$security" != legacy ]]; then
+  /usr/bin/python3 "$root/ci/acceptance/stock_ca.py" "$record" "${profile%/*}"
   [[ ${BEFORE_ACCEPTANCE:-false} == false ]] || exit 1
   jq -e --arg variant "$VARIANT" -f "$root/ci/acceptance/two-boot.jq" "$record" >/dev/null
 fi

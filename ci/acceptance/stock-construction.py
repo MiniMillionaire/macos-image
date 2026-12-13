@@ -6,6 +6,8 @@ import sys
 import uuid
 from pathlib import Path
 
+import stock_ca
+
 PROFILE = "stock-protections-no-screen-recording"
 BUILDS = {"26.6": "25G72", "26.6.1": "25G76"}
 
@@ -36,11 +38,12 @@ def validate(directory, profile, variant):
     require(publication["target"] == target and publication["variant"] == variant and
             publication["baseSecurityProfile"] == PROFILE and publication["vmStarted"] is True and
             publication["runtimeVerified"] is False, "Unexpected stock candidate")
+    config = Path(__file__).resolve().parents[2] / "config/miso" / target["version"]
     if variant == "xcode":
         parent = publication["parentReference"]
         require(re.fullmatch(re.escape(profile["repository"] + "-base@sha256:") + "[a-f0-9]{64}", parent),
                 "Unbound stock Base parent")
-        return {"baseSecurityProfile": PROFILE, "parentReference": parent}
+        return {"baseSecurityProfile": PROFILE, "parentReference": parent, "certificateTrust": stock_ca.profile_pins(config)}
 
     require(variant == "base" and digest(publication["constructionSHA256"]), "Missing Base construction digest")
     evidence = read(directory / "construction.json", publication["constructionSHA256"])
@@ -65,6 +68,8 @@ def validate(directory, profile, variant):
     for stage, sha in stages.items():
         require(digest(sha), f"Invalid stage digest: {stage}")
         receipt = read(directory / (stage + ".json"), sha)
+        if stage == "certificates":
+            trust = stock_ca.validate(directory, config, evidence, receipt)
         if stage == "security":
             require(digest(receipt["inheritedPolicyMigrationSHA256"]), "Missing inherited policy assessment")
             migration = read(directory / "screen-policy-migration.json", receipt["inheritedPolicyMigrationSHA256"])
@@ -80,7 +85,7 @@ def validate(directory, profile, variant):
                     receipt["sipEnabled"] is True and receipt["authenticatedRootEnabled"] is True and
                     receipt["screenRecordingPregrantApplied"] is False, "Incorrect Base security stage")
     return {"baseSecurityProfile": PROFILE, "constructionSHA256": publication["constructionSHA256"],
-            "construction": evidence}
+            "construction": evidence, "certificateTrust": trust}
 
 
 if __name__ == "__main__":

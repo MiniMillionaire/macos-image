@@ -203,6 +203,9 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
   done
   [[ "$ready" == true ]] || exit 1
   if [[ "$security" != legacy ]]; then
+    scp "${options[@]}" "${profile%/*}/trust-classification.json" \
+      "admin@$ip:/private/tmp/stock-trust-classification.json" >> "$log/scp.log" 2>&1
+    remote_script "stock-trust-$boot" "$helpers/stock_trust.py"
     remote_script "stock-protections-$boot" "$helpers/stock-protections.sh"
     jq -e --arg session "$boot_session" '.bootSession == $session' "$log/stock-protections-$boot.log" >/dev/null
   fi
