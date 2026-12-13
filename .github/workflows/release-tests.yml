@@ -76,6 +76,8 @@ on:
       - ci/grow-tart-image.py
       - ci/shrink-isolated-image.sh
       - tests/grow-tart-image.py
+      - scripts/guest/grow-filesystem.sh
+      - tests/guest-scripts.sh
       - ci/release-image.sh
       - config/miso/26.6/base.json
       - config/miso/26.6/profile.json
@@ -112,6 +114,7 @@ jobs:
       - run: python3 tests/protected-xcode-relay.py
       - run: /usr/bin/python3 tests/copy-policy-image.py
       - run: /usr/bin/python3 tests/grow-tart-image.py
+      - run: /bin/bash tests/guest-scripts.sh
       - run: /bin/bash tests/acceptance-guards.sh
       - run: /bin/bash tests/bootstrap-runtime.sh
       - run: /bin/bash tests/acceptance-no-screen-capture.sh
