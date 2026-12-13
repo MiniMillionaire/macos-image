@@ -27,6 +27,11 @@ variable "xcode_platforms" {
   default = []
 }
 
+variable "preserve_installed_xcode" {
+  type    = bool
+  default = false
+}
+
 variable "spotlight_build" {
   type    = string
   default = ""
@@ -70,7 +75,7 @@ build {
     ]
     scripts = [
       "scripts/guest/spotlight-indexing.py",
-      "scripts/guest/compress-xcode.sh",
+      var.preserve_installed_xcode ? "scripts/guest/verify-installed-xcode.py" : "scripts/guest/compress-xcode.sh",
       "scripts/guest/slim-xcode.sh",
       "scripts/guest/verify-xcode.sh",
     ]

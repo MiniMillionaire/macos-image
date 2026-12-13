@@ -94,7 +94,9 @@ packer validate "${args[@]}" templates/xcode.pkr.hcl > "$evidence/packer-validat
 if [[ "$XCODE_FLAVOR" == slim ]]; then
   args=(-var vm_name=candidate -var "xcode_version=$version" -var guest_username=admin -var guest_password=admin
     -var "xcode_platforms=$(jq -c .platforms "$xcode")" -var "xcode_excluded_platforms=$(jq -c '["iOS","watchOS","tvOS","visionOS"] - .platforms' "$xcode")")
-  if [[ "$stock" == true ]]; then args+=(-var "spotlight_build=$(jq -er .target.build "$configuration/profile.json")"); fi
+  if [[ "$stock" == true ]]; then
+    args+=(-var preserve_installed_xcode=true -var "spotlight_build=$(jq -er .target.build "$configuration/profile.json")")
+  fi
   "$work/bin/image-artifact" run --timeout 7200 -- packer build -color=false "${args[@]}" templates/slim-xcode.pkr.hcl \
     > "$evidence/slim.log" 2>&1
   if [[ "$stock" == true ]]; then

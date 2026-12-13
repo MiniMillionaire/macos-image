@@ -204,4 +204,29 @@ for target in '15.7.8 24G730' '15.7.7 invalid'; do
     exit 1
   fi
 done
+/usr/bin/python3 -B - "$root_dir" "$test_dir" <<'PYTHON'
+import os
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+root, temp = map(Path, sys.argv[1:])
+usage = runpy.run_path(str(root / "scripts/guest/verify-installed-xcode.py"))["compression_usage"]
+bundle = temp / "Xcode.app"
+bundle.mkdir()
+assert usage(bundle)["compressedFiles"] == 0
+source = temp / "source"
+source.write_bytes(b"abcd" * 524288)
+target = bundle / "tool"
+subprocess.run(["/usr/bin/ditto", "--hfsCompression", "--noclone", source, target], check=True)
+os.link(target, bundle / "hardlink")
+(bundle / "symlink").symlink_to(source)
+before = target.stat()
+result = usage(bundle)
+assert result["files"] == result["compressedFiles"] == 1
+assert result["compressedAllocatedBytes"] < result["compressedLogicalBytes"] == source.stat().st_size
+assert before.st_ino == target.stat().st_ino and before.st_mtime_ns == target.stat().st_mtime_ns
+PYTHON
+
 printf 'Guest script checks passed with %s\n' "$(/bin/bash --version | head -1)"

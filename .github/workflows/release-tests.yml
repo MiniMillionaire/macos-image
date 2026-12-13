@@ -85,6 +85,7 @@ on:
       - templates/update-macos.pkr.hcl
       - templates/upgrade-macos.pkr.hcl
       - tests/guest-scripts.sh
+      - scripts/guest/verify-installed-xcode.py
       - scripts/guest/install-mobile-tools.sh
       - scripts/guest/install-mobile-gems.sh
       - tests/mobile-gems.sh
