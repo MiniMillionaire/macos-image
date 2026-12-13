@@ -25,6 +25,16 @@ if [[ "$variant" == xcode ]]; then
 fi
 expected_version=$(jq -er .target.version "$run/cloud/publication.json")
 expected_build=$(jq -er .target.build "$run/cloud/publication.json")
+security=legacy
+if [[ "$variant" != vanilla ]]; then
+  source "$root/ci/offline-profile.sh"
+  profile="$root/config/miso/${MACOS_VERSION:?}/profile.json"
+  offline_receipt_matches_profile "$run/cloud/publication.json" "$profile" "$MACOS_VERSION"
+  security=$(base_security_profile "$profile")
+  if [[ "$security" != legacy ]]; then
+    /usr/bin/python3 "$root/ci/acceptance/stock-construction.py" "$run/cloud" "$profile" "$variant" > "$log/stock-construction.json"
+  fi
+fi
 require_control_intents=false
 if [[ "$variant" == xcode && "$image_flavor" == slim ]]; then
   require_control_intents=$(jq -r --arg version "$expected_version" '
@@ -43,6 +53,9 @@ else
   tart set "$vm" --cpu 4 --memory 8192
 fi
 [[ $(stat -f %i "$TART_HOME/vms/source/disk.img") != "$(stat -f %i "$TART_HOME/vms/$vm/disk.img")" ]] || exit 1
+if [[ "$security" != legacy ]]; then
+  /usr/bin/python3 "$root/ci/acceptance/stock-privacy.py" "$TART_HOME/vms/$vm/disk.img" > "$log/stock-privacy.json"
+fi
 vm_pid=
 watchdog_pid=
 finish() {
@@ -76,12 +89,17 @@ limit=1500
 if [[ "$variant" == xcode ]]; then limit=3600; fi
 (sleep "$limit"; kill -TERM "$controller_pid") &
 watchdog_pid=$!
-options=(-F /dev/null -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$log/known_hosts" -o ConnectTimeout=5 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o NumberOfPasswordPrompts=1 -o PubkeyAuthentication=no -o PreferredAuthentications=password)
+key_policy=(-o StrictHostKeyChecking=accept-new)
+if [[ "$security" != legacy ]]; then
+  /usr/bin/python3 "$root/ci/construction/bottle-layer/guest-public-key.py" "$TART_HOME/vms/$vm/disk.img" > "$log/known_hosts"
+  key_policy=(-o StrictHostKeyChecking=yes -o HostKeyAlias=miso-bootstrap-fixture -o GlobalKnownHostsFile=/dev/null)
+fi
+options=(-F /dev/null "${key_policy[@]}" -o "UserKnownHostsFile=$log/known_hosts" -o ConnectTimeout=5 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o NumberOfPasswordPrompts=1 -o PubkeyAuthentication=no -o PreferredAuthentications=password)
 remote() { ssh "${options[@]}" "admin@$ip" "$@"; }
 vnc() {
   /usr/bin/env \
     "SSH_ASKPASS=$SSH_ASKPASS" SSH_ASKPASS_REQUIRE=force DISPLAY=:0 \
-    "VNC_AUTH=${VNC_AUTH:-}" \
+    "VNC_AUTH=${VNC_AUTH:-}" "VNC_AUTH_ONLY=$security" \
     /bin/sh -c 'umask 022; exec "$@"' vnc-client "$run/tools/vnc-smoke" "$@"
 }
 remote_script() {
@@ -91,7 +109,7 @@ remote_script() {
   scp "${options[@]}" "$file" "admin@$ip:/private/tmp/miso-acceptance-step.sh" >> "$log/scp.log" 2>&1
   local status=0 timeout=900
   if [[ "$name" == runtime-startup ]]; then timeout=1800; fi
-  remote "env EXPECTED_VERSION=$expected_version EXPECTED_BUILD=$expected_build $* /usr/bin/perl -e 'alarm $timeout; exec @ARGV' /bin/bash /private/tmp/miso-acceptance-step.sh" </dev/null 2>&1 | tee "$log/$name.log" || status=$?
+  remote "env EXPECTED_VERSION=$expected_version EXPECTED_BUILD=$expected_build BASE_SECURITY_PROFILE=$security $* /usr/bin/perl -e 'alarm $timeout; exec @ARGV' /bin/bash /private/tmp/miso-acceptance-step.sh" </dev/null 2>&1 | tee "$log/$name.log" || status=$?
   printf '::endgroup::\n'
   printf '%s %s\n' "$name" "$status" >> "$log/checks.tsv"
   return "$status"
@@ -130,6 +148,7 @@ system_policy() {
   fi
 }
 boot_cycles=${MISO_BOOT_CYCLES:-1}
+if [[ "$security" != legacy ]]; then boot_cycles=2; fi
 [[ "$boot_cycles" == 1 || "$boot_cycles" == 2 ]] || exit 1
 monotonic() { /usr/bin/perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e 'printf "%.6f\n", clock_gettime(CLOCK_MONOTONIC)'; }
 for ((boot=1; boot<=boot_cycles; boot++)); do
@@ -182,6 +201,10 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
     sleep 5
   done
   [[ "$ready" == true ]] || exit 1
+  if [[ "$security" != legacy ]]; then
+    remote_script "stock-protections-$boot" "$helpers/stock-protections.sh"
+    jq -e --arg session "$boot_session" '.bootSession == $session' "$log/stock-protections-$boot.log" >/dev/null
+  fi
   system_policy "boot-$boot"
   if [[ "$require_control_intents" == true ]]; then
     status=0
@@ -214,14 +237,14 @@ if [[ "$variant" == xcode ]]; then
   scp "${options[@]}" "$log/xcode-config.json" "admin@$ip:/private/tmp/offline-xcode-config.json" >> "$log/scp.log" 2>&1
   remote_script xcode-tools "$helpers/xcode-tools.sh"
   remote_script xcode-ddi "$helpers/xcode-ddi.sh"
-  remote_script xcode-gui "$helpers/xcode-gui.sh"
+  if [[ "$security" == legacy ]]; then remote_script xcode-gui "$helpers/xcode-gui.sh"; fi
   remote_script compile "$helpers/xcode-compile.sh"
   remote_script mobile-tools "$helpers/xcode-mobile-tools.sh"
   while IFS=$'\t' read -r platform build; do
     remote_script "simulator-$platform-$build" "$helpers/xcode-simulator.sh" \
       "MISO_SIMULATOR_PLATFORM=$platform" "MISO_SIMULATOR_BUILD=$build"
   done < <(jq -r '.runtimes[] | [(.platform | ascii_downcase), .build] | @tsv' "$log/xcode-config.json")
-  remote 'osascript -e '\''tell application id "com.apple.dt.Devices" to quit'\'''
+  if [[ "$security" == legacy ]]; then remote 'osascript -e '\''tell application id "com.apple.dt.Devices" to quit'\'''; fi
 else
   remote_script compile "$helpers/guest.sh"
 fi
@@ -237,9 +260,13 @@ session_state after-negative
 remote 'if pkgutil --pkg-info com.apple.pkg.RosettaUpdateAuto; then exit 1; fi; test ! -e /Library/Apple/usr/libexec/oah/libRosettaRuntime' > "$log/no-rosetta.log" 2>&1
 if [[ "$variant" != vanilla ]]; then
   remote_script base-tools "$helpers/base-extra.sh"
-  remote_script accessibility-layout "$helpers/accessibility-layout.sh"
-  remote_script safari "$helpers/safari.sh"
-  remote 'osascript -e '\''tell application "Safari" to quit'\'''
+  if [[ "$security" == legacy ]]; then
+    remote_script accessibility-layout "$helpers/accessibility-layout.sh"
+    remote_script safari "$helpers/safari.sh"
+    remote 'osascript -e '\''tell application "Safari" to quit'\'''
+  else
+    remote_script safari-service "$helpers/safari.sh" SAFARI_STATUS_ONLY=true
+  fi
 fi
 VNC_AUTH=ard vnc "$ip" admin > "$log/ard-positive.json"
 negative=0
@@ -254,7 +281,7 @@ grep -qx "BOOT_SESSION=$boot_session" "$log/health.log"
 jq -n --argjson inherited "$((initial_boot_events - 1))" --argjson boots "$boot_cycles" \
   --argjson total "$expected_boot_events" \
   '{inherited:$inherited,acceptance:$boots,total:$total}' > "$log/boot-events.json"
-if [[ "$variant" == xcode ]]; then remote_script dismiss-notifications "$helpers/dismiss-notifications.sh"; fi
+if [[ "$variant" == xcode && "$security" == legacy ]]; then remote_script dismiss-notifications "$helpers/dismiss-notifications.sh"; fi
 remote_script final-desktop "$root/scripts/guest/verify-image.sh" "IMAGE_PROFILE=$image_profile" "IMAGE_FLAVOR=$image_flavor" GUEST_USERNAME=admin ALLOW_NOTIFICATION_CENTER=true
 system_policy final
 source "$helpers/credentials.sh"

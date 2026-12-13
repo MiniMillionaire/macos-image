@@ -55,6 +55,11 @@ if (( $# )); then
   ' "$record" >/dev/null
   jq -e --arg variant "$VARIANT" -f "$root/ci/acceptance/two-boot.jq" "$record" >/dev/null
 fi
+security=$(base_security_profile "$profile")
+if [[ "$VARIANT" != vanilla && "$security" != legacy ]]; then
+  [[ ${BEFORE_ACCEPTANCE:-false} == false ]] || exit 1
+  jq -e --arg variant "$VARIANT" -f "$root/ci/acceptance/two-boot.jq" "$record" >/dev/null
+fi
 offline_receipt_matches_profile "$record" "$profile" "$IMAGE_PROFILE"
 jq -L "$root/ci" -e 'include "disk-shrink"; .diskShrink | valid_disk_shrink' "$record" >/dev/null
 jq -e --argjson target "$(jq .target "$profile")" --arg variant "$VARIANT" '

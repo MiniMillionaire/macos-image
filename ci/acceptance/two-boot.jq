@@ -1,11 +1,34 @@
+def stock_target:
+  $variant != "vanilla" and (.target == {version:"26.6",build:"25G72"} or .target == {version:"26.6.1",build:"25G76"});
+def checked($names): ($names - .runtime.checks | length == 0);
+def sha: type == "string" and test("^[a-f0-9]{64}$");
+def session: type == "string" and test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"; "i");
+def stock_security:
+  .baseSecurityProfile == "stock-protections-no-screen-recording" and
+  .constructionVMStarted == true and .runtime.securityProfile == .baseSecurityProfile and
+  .runtime.authenticationVerified == true and
+  (.runtime.securityBoots | type == "array" and length == 2 and
+    all(.[]; (.bootSession | session) and .sipEnabled == true and .authenticatedRootEnabled == true and
+      .loginUsers == ["admin"] and .sshProbeScreenRecordingAllowed == false) and (map(.bootSession | ascii_downcase) | unique | length == 2)) and
+  (.runtime.stoppedPrivacy | (.dataVolumeUUID | session) and (.stores | keys == ["admin","system"] and
+    all(.[]; .explicitAllowCount == 0 and (.databasePresent | type == "boolean") and (.overrideFiles | type == "array")))) and
+  checked(["stock-protections-1","stock-protections-2","base-tools","bootstrap-runtime","safari-service"]) and
+  (if $variant == "base" then (.constructionSHA256 | sha) and .construction.target == .target and
+    .construction.baseSecurityProfile == .baseSecurityProfile and .construction.stage == "base-final" and
+    .construction.vmStarted == true and .construction.finalStopped == true and
+    (.construction.source.applicationCheckpointSHA256 | sha) and
+    (.construction.stages | keys == ["certificates","cleanup","security","settings"] and all(.[];sha))
+   else (.parentReference | type == "string" and test("^ghcr[.]io/minimillionaire/macos-tahoe-base@sha256:[a-f0-9]{64}$")) end);
 .runtime.exitCode == 0 and .runtime.manualGuestRepair == false and
 (.runtime | if has("authenticationVerified")
  then .authenticationVerified == true and (.checks | index("remote-authentication") != null)
  else .authenticationAndInputVerified == true end) and
 .runtime.bootEvents.acceptance == 2 and
-(["health-boot-1", "health-boot-2", "original-requirements", "compile", "health", "final-desktop",
-  "credential-rotation-before-cold-boot", "credential-rotation-after-cold-boot"] - .runtime.checks | length == 0) and
-(if $variant != "vanilla" then ["base-tools", (if .runtime | has("authenticationVerified") then "accessibility-layout" else "tcc" end), "safari"] - .runtime.checks | length == 0 else true end) and
-(if $variant != "vanilla" and (.target == {version:"26.6",build:"25G72"} or .target == {version:"26.6.1",build:"25G76"})
- then (.runtime.checks | index("bootstrap-runtime") != null) else true end) and
-(if $variant == "xcode" then ["runtime-startup", "xcode-tools", "xcode-gui"] - .runtime.checks | length == 0 else true end)
+checked(["health-boot-1", "health-boot-2", "original-requirements", "compile", "health", "final-desktop",
+  "credential-rotation-before-cold-boot", "credential-rotation-after-cold-boot"]) and
+(if stock_target then stock_security
+ elif $variant != "vanilla" then checked(["base-tools", (if .runtime | has("authenticationVerified") then "accessibility-layout" else "tcc" end), "safari"])
+ else true end) and
+(if $variant == "xcode" then checked(["runtime-startup","xcode-tools"]) and
+  (if stock_target then checked(["xcode-ddi","mobile-tools"]) and (.runtime.checks | any(.[]; startswith("simulator-")))
+   else checked(["xcode-gui"]) end) else true end)

@@ -5,9 +5,9 @@ fixture=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$fixture"' EXIT
 export HOME="$fixture" GITHUB_STEP_SUMMARY="$fixture/summary" GH_TOKEN=fixture GITHUB_ACTOR=cocoa-xu
 export GITHUB_REPOSITORY=MiniMillionaire/macos-image GITHUB_RUN_ID=123 GITHUB_RUN_ATTEMPT=2
-export BUILD_RUN=100 ACCEPTANCE_ATTEMPT=1 EXPECTED_CANDIDATE=100-3 IMAGE_PROFILE=26.6 VARIANT=base
+export BUILD_RUN=100 ACCEPTANCE_ATTEMPT=1 EXPECTED_CANDIDATE=100-3 IMAGE_PROFILE=26.6.2 VARIANT=base
 EXPECTED_REFERENCE="ghcr.io/minimillionaire/macos-tahoe-base@sha256:$(printf '%064d' 1)"
-export EXPECTED_REFERENCE PUBLISHED_TAG=26.6
+export EXPECTED_REFERENCE PUBLISHED_TAG=26.6.2
 mkdir "$fixture/bin"
 export PATH="$fixture/bin:$PATH"
 cat > "$fixture/bin/oras" <<'SCRIPT'
@@ -43,7 +43,7 @@ fi
 repository=${EXPECTED_REFERENCE%@*}
 [[ "$1" == api && "$2" == --paginate && "$3" == "orgs/minimillionaire/packages/container/${repository##*/}/versions?per_page=100" ]]
 jq -n --arg digest "$(cat "$HOME/tag")" --arg tag "$PUBLISHED_TAG" '[{name:$digest,metadata:{container:{tags:[$tag]}}},
-  {name:"older",metadata:{container:{tags:["miso-26.6-100-1"]}}}]'
+  {name:"older",metadata:{container:{tags:["miso-26.6.2-100-1"]}}}]'
 SCRIPT
 cat > "$fixture/bin/miso" <<'SCRIPT'
 #!/bin/bash
@@ -54,7 +54,7 @@ jq -n --arg flavor "$XCODE_FLAVOR" '{flavor:$flavor}'
 SCRIPT
 chmod +x "$fixture/bin/"*
 jq -n --arg reference "$EXPECTED_REFERENCE" --arg runs "https://github.com/$GITHUB_REPOSITORY/actions/runs/" '
-  {schemaVersion:1,variant:"base",profile:"26.6",target:{version:"26.6",build:"25G72"},reference:$reference,
+  {schemaVersion:1,variant:"base",profile:"26.6.2",target:{version:"26.6.2",build:"25G83"},reference:$reference,
    buildRun:($runs+"100"),buildCandidate:"100-3",acceptanceRun:($runs+"123"),acceptanceAttempt:"1",
    constructionVMStarted:false,anonymousDownloadVerified:true,
    diskShrink:{version:1,reserveBytes:8589934592,stepBytes:10000000000,minimumBytes:1,
@@ -71,10 +71,10 @@ reject() {
   [[ ! -f "$HOME/writes" ]] || exit 1
 }
 for change in '.acceptanceRun += "9"' '.acceptanceAttempt = "2"' '.buildRun += "1"' '.buildCandidate = "100-1"' \
-  '.profile = "26.6.1"' '.target.build = "25G76"' '.target.version = "26.6.1"' '.variant = "vanilla"' '.reference += "a"' \
+  '.profile = "26.7"' '.target.build = "25G229"' '.target.version = "26.7"' '.variant = "vanilla"' '.reference += "a"' \
   '.runtime.bootEvents.acceptance = 1' '.runtime.exitCode = 1' '.runtime.vmStopped = false' \
   '.runtime.sourceUnchanged = false' '.runtime.review = {accepted:true}' '.runtime.manualGuestRepair = true' \
-  '.runtime.checks -= ["bootstrap-runtime"]' '.runtime.checks -= ["tcc"]' '.runtime.checks -= ["credential-rotation-after-cold-boot"]'; do
+  '.runtime.checks -= ["compile"]' '.runtime.checks -= ["tcc"]' '.runtime.checks -= ["credential-rotation-after-cold-boot"]'; do
   jq "$change" "$fixture/original.json" > "$record"
   reject "$change"
 done
@@ -90,18 +90,18 @@ promote
 [[ $(wc -l < "$HOME/writes") -eq 1 && $(cat "$HOME/tag") == "${EXPECTED_REFERENCE##*@}" ]]
 printf 'PASS: publication requires this accepted candidate and safely retries the same digest.\n'
 (
-  export IMAGE_PROFILE=26.6.1 PUBLISHED_TAG=26.6.1
+  export IMAGE_PROFILE=26.7 PUBLISHED_TAG=26.7
   rm "$HOME/tag" "$HOME/writes"
-  jq '.profile = "26.6.1" | .target = {version:"26.6.1",build:"25G76"}' "$fixture/original.json" > "$fixture/base-26.6.1.json"
-  for change in '.runtime.checks -= ["bootstrap-runtime"]' '.target.build = "25G72"' '.target.version = "26.6"'; do
-    jq "$change" "$fixture/base-26.6.1.json" > "$record"
+  jq '.profile = "26.7" | .target = {version:"26.7",build:"25G229"}' "$fixture/original.json" > "$fixture/base-26.7.json"
+  for change in '.runtime.checks -= ["compile"]' '.target.build = "25G83"' '.target.version = "26.6.2"'; do
+    jq "$change" "$fixture/base-26.7.json" > "$record"
     reject "$change"
   done
-  cp "$fixture/base-26.6.1.json" "$record"
+  cp "$fixture/base-26.7.json" "$record"
   promote
   [[ $(cat "$HOME/tag") == "${EXPECTED_REFERENCE##*@}" ]]
 )
-export BUILD_RUN_ATTEMPT=3 MACOS_VERSION=26.6 IMAGE_TYPE=base XCODE_FLAVOR=full
+export BUILD_RUN_ATTEMPT=3 MACOS_VERSION=26.6.2 IMAGE_TYPE=base XCODE_FLAVOR=full
 jq -n --arg repo "$GITHUB_REPOSITORY" --arg actor "$GITHUB_ACTOR" '
   {id:100,repository:{full_name:$repo},head_repository:{full_name:$repo},status:"completed",
    conclusion:"success",event:"workflow_dispatch",head_branch:"main",head_sha:"revision",
@@ -114,7 +114,7 @@ source_check() {
   jq "$change" "$fixture/build.json" > "$fixture/source.json"
   PUBLISH_AFTER_ACCEPTANCE="$publish" /bin/bash "$root/ci/acceptance/prepare.sh" > "$fixture/prepare.log" 2>&1 || rc=$?
   if [[ "$expected" == accepted ]]; then
-    [[ "$rc" == 42 && $(cat "$RUNNER_TEMP/download") == offline-26.6-base-100-3 ]]
+    [[ "$rc" == 42 && $(cat "$RUNNER_TEMP/download") == offline-26.6.2-base-100-3 ]]
   else
     [[ "$rc" != 0 && ! -f "$RUNNER_TEMP/download" ]]
   fi
@@ -128,7 +128,7 @@ for change in '.conclusion = "failure"' '.status = "in_progress"' '.actor.login 
 done
 printf 'PASS: only the trusted successful build attempt enters acceptance for publication.\n'
 export VARIANT=xcode XCODE_VERSION=27.2
-for base in "$fixture/original.json" "$fixture/base-26.6.1.json"; do
+for base in "$fixture/original.json" "$fixture/base-26.7.json"; do
   IMAGE_PROFILE=$(jq -r .profile "$base")
   PUBLISHED_TAG="$IMAGE_PROFILE-xcode27.2"
   for XCODE_FLAVOR in full slim; do
@@ -142,8 +142,8 @@ for base in "$fixture/original.json" "$fixture/base-26.6.1.json"; do
       .runtime.checks += ["runtime-startup","xcode-tools","xcode-gui"]' "$base" > "$record"
     reject mismatched-xcode-config
     jq --arg flavor "$XCODE_FLAVOR" '.xcodeConfiguration = {flavor:$flavor}' "$record" > "$fixture/xcode.json"
-    jq '.runtime.checks -= ["bootstrap-runtime"]' "$fixture/xcode.json" > "$record"
-    reject missing-bootstrap-runtime
+    jq '.runtime.checks -= ["compile"]' "$fixture/xcode.json" > "$record"
+    reject missing-compiler
     cp "$fixture/xcode.json" "$record"
     promote
     [[ $(cat "$HOME/tag") == "${EXPECTED_REFERENCE##*@}" ]]
