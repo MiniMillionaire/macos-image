@@ -48,6 +48,3 @@ export PATH="$flutter_home/bin:$flutter_home/bin/cache/dart-sdk/bin:$PATH"
 flutter precache
 flutter doctor --android-licenses
 flutter doctor
-
-gem update --system
-gem install bundler cocoapods fastlane xcpretty

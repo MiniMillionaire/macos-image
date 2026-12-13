@@ -83,6 +83,9 @@ on:
       - templates/update-macos.pkr.hcl
       - templates/upgrade-macos.pkr.hcl
       - tests/guest-scripts.sh
+      - scripts/guest/install-mobile-tools.sh
+      - scripts/guest/install-mobile-gems.sh
+      - tests/mobile-gems.sh
       - ci/release-image.sh
       - config/miso/26.6/base.json
       - config/miso/26.6/profile.json
@@ -120,6 +123,7 @@ jobs:
       - run: /usr/bin/python3 tests/copy-policy-image.py
       - run: /usr/bin/python3 tests/grow-tart-image.py
       - run: /bin/bash tests/guest-scripts.sh
+      - run: /bin/bash tests/mobile-gems.sh
       - run: /bin/bash tests/acceptance-guards.sh
       - run: /bin/bash tests/bootstrap-runtime.sh
       - run: /bin/bash tests/acceptance-no-screen-capture.sh
