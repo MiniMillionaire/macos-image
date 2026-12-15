@@ -86,6 +86,7 @@ jobs:
       - name: Upload accepted local image
         if: inputs.local_publication != '' && !inputs.aliases_only
         env:
+          MISO_BOUNDED_UPLOAD: ${{ inputs.image_type == 'xcode' && inputs.macos_version == '27.3' }}
           LOCAL_PUBLICATION: ${{ inputs.local_publication }}
           IMAGE_PROFILE: ${{ inputs.macos_version }}
           VARIANT: ${{ inputs.image_type }}
