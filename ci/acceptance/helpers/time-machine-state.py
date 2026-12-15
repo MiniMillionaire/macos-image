@@ -28,15 +28,19 @@ def inactive(reply):
         raise ValueError("Time Machine did not confirm an inactive backup")
 
 
+def backup_mode(preference):
+    error = preference.stderr.strip()
+    if preference.returncode == 0 and preference.stdout.strip() == b"0" and not error:
+        return "explicitly-disabled"
+    missing = b"Error: Could not find key 'AutoBackup' in domain 'com.apple.TimeMachine'."
+    legacy = b"The domain/default pair of (/Library/Preferences/com.apple.TimeMachine, AutoBackup) does not exist"
+    if preference.returncode == 1 and not preference.stdout.strip() and (error == missing or error.endswith(legacy)):
+        return "unconfigured"
+    raise ValueError("Time Machine automatic backup is enabled or unreadable")
+
+
 def inspect():
-    preference = command("/usr/bin/defaults", "read", "/Library/Preferences/com.apple.TimeMachine", "AutoBackup")
-    if preference.returncode == 0 and preference.stdout.strip() == b"0":
-        mode = "explicitly-disabled"
-    elif (preference.returncode == 1 and not preference.stdout.strip() and
-          b"The domain/default pair of (/Library/Preferences/com.apple.TimeMachine, AutoBackup) does not exist" in preference.stderr):
-        mode = "unconfigured"
-    else:
-        raise ValueError("Time Machine automatic backup is enabled or unreadable")
+    mode = backup_mode(command("/usr/bin/defaults", "read", "/Library/Preferences/com.apple.TimeMachine", "AutoBackup"))
     count = destinations(command("/usr/bin/tmutil", "destinationinfo", "-X"), command("/usr/bin/tmutil", "destinationinfo"))
     inactive(command("/usr/bin/tmutil", "status", "-X"))
     return {"mode":mode, "configuredDestinations":count, "backupRunning":False}
