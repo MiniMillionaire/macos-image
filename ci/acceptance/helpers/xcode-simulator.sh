@@ -72,13 +72,24 @@ case "$platform" in
 esac
 cat > "$work/probe.m" <<'OBJC'
 #import <Foundation/Foundation.h>
-int main(void) {
+int main(int argc, const char **argv) {
     @autoreleasepool {
         NSArray<NSNumber *> *values = @[@6, @7];
         int answer = values[0].intValue * values[1].intValue;
         if (answer != 42 || ![NSJSONSerialization isValidJSONObject:values]) return 1;
         NSData *encoded = [NSJSONSerialization dataWithJSONObject:values options:0 error:NULL];
         if (!encoded || ![[NSJSONSerialization JSONObjectWithData:encoded options:0 error:NULL] isEqual:values]) return 2;
+        if (argc != 2) return 3;
+        NSString *runtimeRoot = NSProcessInfo.processInfo.environment[@"SIMULATOR_ROOT"];
+        if (!runtimeRoot) return 4;
+        NSString *versionPath = [runtimeRoot stringByAppendingPathComponent:@"System/Library/CoreServices/SystemVersion.plist"];
+        NSData *versionData = [NSData dataWithContentsOfFile:versionPath];
+        if (!versionData) return 5;
+        NSDictionary *system = [NSPropertyListSerialization propertyListWithData:versionData options:NSPropertyListImmutable format:NULL error:NULL];
+        if (![system isKindOfClass:NSDictionary.class]) return 6;
+        NSString *runtimeBuild = system[@"ProductBuildVersion"];
+        if (![runtimeBuild isEqualToString:[NSString stringWithUTF8String:argv[1]]]) return 7;
+        printf("SIM_RUNTIME_BUILD=%s\n", runtimeBuild.UTF8String);
         puts("SIM_EXEC_PASSED=42 FOUNDATION_JSON=passed");
     }
     return 0;
@@ -86,7 +97,7 @@ int main(void) {
 OBJC
 xcrun --sdk "$sdk" clang --target="$target" -isysroot "$(xcrun --sdk "$sdk" --show-sdk-path)" -Wall -Werror -fobjc-arc -framework Foundation "$work/probe.m" -o "$work/probe"
 codesign --force --sign - "$work/probe"
-xcrun simctl spawn "$udid" "$work/probe"
+xcrun simctl spawn "$udid" "$work/probe" "$build"
 sleep 20
 printf 'SIM_CONTEXT_BEGIN=%s UDID=%s TIME=%s\n' "$platform" "$udid" "$(date -u +%FT%TZ)"
 xcrun simctl spawn "$udid" log show --last 5m --style json --info --debug --predicate '(process == "corespotlightd" OR process == "itunescloudd" OR process == "backboardd" OR process == "AppIntentsLiveEntityService" OR process == "UsageTrackingAgent") AND (messageType == error OR messageType == fault OR eventMessage CONTAINS[c] "exception" OR eventMessage CONTAINS[c] "Terminating" OR eventMessage CONTAINS[c] "audio settings")'

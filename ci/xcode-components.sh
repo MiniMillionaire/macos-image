@@ -5,6 +5,13 @@ source=${1:?Source Tart image required}
 configuration=${2:?Xcode configuration required}
 requirements=${3:?Runtime requirements required}
 work=${4:?Output directory required}
+spotlight_build=${5:-}
+grow=${6:-false}
+[[ "$grow" == true || "$grow" == false ]] || exit 1
+if [[ -n "$spotlight_build" ]]; then
+  [[ "$spotlight_build" =~ ^[0-9]{2}[A-Z][0-9]+$ ]] || exit 1
+  jq -e '.profile.preset == "slim" and .profile.system.settings.spotlightIndexing == false' "$configuration" >/dev/null
+fi
 [[ "$source" == /* && "$work" == /* && ! -e "$work" && ! -L "$source" ]] || exit 1
 for file in disk.img nvram.bin config.json; do
   [[ -f "$source/$file" && ! -L "$source/$file" ]] || exit 1
@@ -68,6 +75,9 @@ for attempt in {1..120}; do
   sleep 0.5
 done
 [[ "$ready" == true ]] || exit 1
+if [[ "$grow" == true ]]; then
+  remote '/bin/bash -s' < "$root/scripts/guest/grow-filesystem.sh" > "$work/evidence/grow-filesystem.log"
+fi
 remote 'mkdir /private/tmp/macos-image-components'
 scp "${options[@]}" "$configuration" "admin@$ip:/private/tmp/macos-image-components/xcode.json"
 scp "${options[@]}" "$requirements" "admin@$ip:/private/tmp/macos-image-components/requirements.json"
@@ -89,6 +99,13 @@ tar -xf "$work/evidence/components.tar" -C "$work/evidence"
 jq -e '.completed == true and .method == "xcodebuild"' \
   "$work/evidence/macos-image-components/receipt.json" > /dev/null
 cp "$work/evidence/macos-image-components/receipt.json" "$work/evidence/native-components.json"
+if [[ -n "$spotlight_build" ]]; then
+  remote "env EXPECTED_BUILD=$spotlight_build SPOTLIGHT_MODE=disable /usr/bin/python3 -" \
+    < "$root/scripts/guest/spotlight-indexing.py" > "$work/evidence/spotlight.log"
+  sed -n 's/^SPOTLIGHT_RECEIPT=//p' "$work/evidence/spotlight.log" | \
+    jq -es --arg build "$spotlight_build" 'select(length == 1) | .[0] |
+      select(.operation == "disable" and .build == $build)' > "$work/evidence/spotlight-indexing.json"
+fi
 remote 'rm -r /private/tmp/macos-image-components'
 remote 'sudo -n /sbin/shutdown -h now' </dev/null > "$work/evidence/shutdown.log" 2>&1 || true
 for attempt in {1..120}; do
