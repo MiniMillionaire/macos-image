@@ -125,8 +125,9 @@ def check_accepted(record, config):
     approved = profile_pins(config)
     require(all(record["certificateTrust"][key] == sha for key, sha in approved.items()),
             "Accepted certificate profile differs from the release configuration")
+    expected = trust.expected_root_set(load(config / "trust-classification.json")["target"])
     for boot in record["runtime"]["certificateBoots"]:
-        require(boot["fingerprintsSHA256"] == trust.ROOT_SET_SHA256 and
+        require(boot["fingerprintsSHA256"] == expected and
                 boot["classificationSHA256"] == approved["profileClassificationSHA256"],
                 "Cold-boot certificate evidence differs from the release configuration")
 

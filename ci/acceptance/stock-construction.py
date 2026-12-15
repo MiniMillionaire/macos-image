@@ -9,7 +9,7 @@ from pathlib import Path
 import stock_ca
 
 PROFILE = "stock-protections-no-screen-recording"
-BUILDS = {"26.6": "25G72", "26.6.1": "25G76"}
+BUILDS = {"26.6": "25G72", "26.6.1": "25G76", "27.3": "26C62"}
 
 
 def require(condition, message):
@@ -30,13 +30,62 @@ def read(path, expected=None):
     return json.loads(data)
 
 
+def validate_native_base(directory, config, target, publication, evidence):
+    require(evidence["target"] == target and evidence["variant"] == "base" and
+            evidence["stage"] == "base-final" and evidence["schemaVersion"] == 1 and
+            evidence["baseSecurityProfile"] == PROFILE and evidence["vmStarted"] is False and
+            evidence["finalStopped"] is True, "Invalid native Base construction")
+    build = read(directory / "native-build.json", evidence["buildJournalSHA256"])
+    recipe = read(directory / "native-recipe.json", evidence["recipeSHA256"])
+    names = ["base-static", "base-bootstrap", "base-bottles", "base-ruby", "base-packages",
+             "base-taps", "base-gcm", "base-security", "base-system-settings", "base-certificates", "base-cleanup"]
+    result = build["result"]
+    require(build["operation"] == "base-build" and build["status"] == "complete" and build["vmStarted"] is False and
+            result["target"] == recipe["target"] == target and result["baseComplete"] is True and
+            result["runtimeVerified"] is False and result["vmStarted"] is False and
+            result["stages"] == names and result["recipeSHA256"] == evidence["recipeSHA256"],
+            "Incomplete native Base build")
+    require(set(evidence["stages"]) == {"security", "settings", "certificates", "cleanup"}, "Incomplete native stages")
+    receipts = {}
+    for name, operation in zip(("security", "settings", "certificates", "cleanup"), names[-4:]):
+        journal = read(directory / ("native-" + name + ".json"), evidence["stages"][name])
+        stage = journal["result"]
+        require(journal["operation"] == operation and journal["status"] == "complete" and journal["vmStarted"] is False
+                and stage["target"] == target and stage["vmStarted"] is False and stage["originalsUnchanged"] is True,
+                "Invalid native " + name + " stage")
+        receipts[name] = stage
+    require(receipts["cleanup"]["files"] == result["files"], "Base output differs from cleanup")
+    original_boot = read(directory / "native-boot.json", evidence["bootReceiptSHA256"])
+    security = receipts["security"]["details"]
+    require(original_boot["profile"]["release"] == target and security["auxiliarySHA256"] == original_boot["auxiliary"]["sha256"]
+            and security["plan"] == read(config / "security.json") and security["screenRecordingPregrantApplied"] is False,
+            "Base boot or privacy policy differs from Vanilla")
+    require(receipts["settings"]["details"]["plan"] == read(config / "settings.json"), "Wrong Base settings")
+    ca = receipts["certificates"]["details"]
+    pins = stock_ca.profile_pins(config)
+    official = read(config / "trust-classification.json")
+    apple = {entry["sha256"].lower() for entry in official["entries"] if entry.get("included") is True}
+    fingerprints = [value.lower() for value in ca["certificateFingerprints"]]
+    expected = stock_ca.trust.expected_root_set(official["target"])
+    require(ca["plan"]["target"] == target and ca["plan"]["snapshot"]["sha256"] == pins["profileSnapshotSHA256"]
+            and ca["planSHA256"] == stock_ca.plan_record(recipe)["sha256"] and ca["systemRootCount"] == len(apple)
+            and len(set(fingerprints)) == len(fingerprints) and apple <= set(fingerprints)
+            and stock_ca.trust.set_digest(fingerprints) == expected and digest(ca["bundle"]["sha256"])
+            and ca["targetOpenSSLVerified"] is True and ca["targetPythonVerified"] is True, "Unexpected native CA bundle")
+    return {"baseSecurityProfile": PROFILE, "constructionSHA256": publication["constructionSHA256"],
+            "construction": evidence, "certificateTrust": dict(pins, bundleSHA256=ca["bundle"]["sha256"],
+                                                               fingerprintsSHA256=expected)}
+
+
 def validate(directory, profile, variant):
     target = profile["target"]
     require(BUILDS.get(target["version"]) == target["build"] and profile["baseSecurityProfile"] == PROFILE,
             "Unsupported stock target")
     publication = read(directory / "publication.json")
+    native = target == {"version": "27.3", "build": "26C62"}
+    started = not (native and variant == "base")
     require(publication["target"] == target and publication["variant"] == variant and
-            publication["baseSecurityProfile"] == PROFILE and publication["vmStarted"] is True and
+            publication["baseSecurityProfile"] == PROFILE and publication["vmStarted"] is started and
             publication["runtimeVerified"] is False, "Unexpected stock candidate")
     config = Path(__file__).resolve().parents[2] / "config/miso" / target["version"]
     if variant == "xcode":
@@ -47,6 +96,8 @@ def validate(directory, profile, variant):
 
     require(variant == "base" and digest(publication["constructionSHA256"]), "Missing Base construction digest")
     evidence = read(directory / "construction.json", publication["constructionSHA256"])
+    if native:
+        return validate_native_base(directory, config, target, publication, evidence)
     require(evidence["target"] == target and evidence["variant"] == "base" and
             evidence["schemaVersion"] == 1 and evidence["stage"] == "base-final" and
             evidence["baseSecurityProfile"] == PROFILE and evidence["vmStarted"] is True and

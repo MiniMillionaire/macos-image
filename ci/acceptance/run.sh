@@ -92,8 +92,14 @@ if [[ "$variant" == xcode ]]; then limit=3600; fi
 (sleep "$limit"; kill -TERM "$controller_pid") &
 watchdog_pid=$!
 key_policy=(-o StrictHostKeyChecking=accept-new)
+pin_first_boot=false
 if [[ "$security" != legacy ]]; then
-  /usr/bin/python3 "$root/ci/construction/bottle-layer/guest-public-key.py" "$TART_HOME/vms/$vm/disk.img" > "$log/known_hosts"
+  key_reader="$root/ci/construction/bottle-layer/guest-public-key.py"
+  if [[ $(jq -r .vmStarted "$run/cloud/publication.json") == true ]]; then
+    /usr/bin/python3 "$key_reader" "$TART_HOME/vms/$vm/disk.img" > "$log/known_hosts"
+  else
+    pin_first_boot=true
+  fi
   key_policy=(-o StrictHostKeyChecking=yes -o HostKeyAlias=miso-bootstrap-fixture -o GlobalKnownHostsFile=/dev/null)
 fi
 options=(-F /dev/null "${key_policy[@]}" -o "UserKnownHostsFile=$log/known_hosts" -o ConnectTimeout=5 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o NumberOfPasswordPrompts=1 -o PubkeyAuthentication=no -o PreferredAuthentications=password)
@@ -165,6 +171,20 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
   tart ip "$vm" --wait 300 > "$log/ip.txt"
   ip=$(cat "$log/ip.txt")
   [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+  if [[ "$pin_first_boot" == true && "$boot" == 1 ]]; then
+    for attempt in {1..36}; do
+      kill -0 "$vm_pid" || exit 1
+      probe=$(mktemp -d "$log/.host-key.XXXXXXXX")
+      cp -c "$TART_HOME/vms/$vm/disk.img" "$probe/disk.img"
+      status=0
+      /usr/bin/python3 "$key_reader" "$probe/disk.img" > "$log/known_hosts" || status=$?
+      rm "$probe/disk.img" && rmdir "$probe"
+      [[ "$status" != 0 ]] || break
+      [[ "$status" == 75 ]] || exit "$status"
+      sleep 2
+    done
+    [[ -s "$log/known_hosts" ]] || exit 1
+  fi
   ready=false
   for attempt in {1..120}; do
     if remote true </dev/null > "$log/ssh-ready-$boot.log" 2>&1; then ready=true; break; fi
@@ -184,7 +204,7 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
     if [[ $(jq -r .vmStarted "$run/cloud/publication.json") == false ]]; then
       [[ "$initial_boot_events" == 1 ]] || exit 1
     fi
-    if [[ "$variant" != vanilla && ( "$expected_version" == 26.6 || "$expected_version" == 26.6.1 ) ]]; then
+    if [[ "$security" != legacy ]]; then
       config="$root/config/miso/$expected_version"
       brew_version=$(jq -er '.homebrewVersion | select(test("^[0-9]+([.][0-9]+){2}$"))' "$config/base.json")
       brew_commit=$(jq -er --arg build "$expected_build" 'select(.target.build == $build) |

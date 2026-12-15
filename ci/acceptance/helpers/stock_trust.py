@@ -10,6 +10,12 @@ ROOT_SET_SHA256 = "bb067a0a5740a432838f16c7727ba418f9d644ce6a4507621a362d9504d4b
 MOZILLA_PEM_SHA256 = "6a0af4e5c9aeccc396500856e5cd1dcfa23f098c6cf8c76985b9d61ece61c337"
 
 
+def expected_root_set(target):
+    if target == {"product_version": "27.3", "product_build": "26C62"}:
+        return "b957f2327239b379b3c3098d2c9c2d9b5df4f284e0305fe9bb6b95fd97072469"
+    return ROOT_SET_SHA256
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -32,7 +38,7 @@ def inspect():
         raise ValueError("Wrong Mozilla package or Apple root classification")
     expected = apple | roots(mozilla)
     pem = Path("/opt/homebrew/etc/ca-certificates/cert.pem").read_bytes()
-    if set_digest(expected) != ROOT_SET_SHA256 or roots(pem) != expected:
+    if set_digest(expected) != expected_root_set(profile["target"]) or roots(pem) != expected:
         raise ValueError("Installed CA bundle differs from the approved Apple and Mozilla roots")
     program = ("import hashlib,json,ssl; print(json.dumps(sorted(hashlib.sha256(c).hexdigest() "
                "for c in ssl.create_default_context().get_ca_certs(binary_form=True))))")

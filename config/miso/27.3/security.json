@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "target": {
+    "version": "27.3",
+    "build": "26C62"
+  },
+  "protectionPolicy": "stock-protections-no-screen-recording",
+  "tartVersion": "0.16.0"
+}

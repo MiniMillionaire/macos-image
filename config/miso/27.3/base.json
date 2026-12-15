@@ -1,4 +1,5 @@
 {
+  "homebrewVersion" : "7.0.21",
   "additionalRubyVersions" : [
     "2.7.8"
   ],
