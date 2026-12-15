@@ -15,7 +15,9 @@ application="/Applications/Xcode_$version.app"
 [[ $(xcodebuild -version) == "$(printf 'Xcode %s\nBuild version %s' "$version" "$build")" ]] || exit 1
 xcodebuild -checkFirstLaunchStatus
 signature_options=(--verify --deep --strict)
-if jq -e '.configuration.profile.trimIntel == true or (.configuration.platforms | length) < 4' "$configuration" >/dev/null; then
+if jq -e '.preservesXcodeBundle == true' "$configuration" >/dev/null; then
+  signature_options+=('-R=anchor apple')
+elif jq -e '.configuration.profile.trimIntel == true or (.configuration.platforms | length) < 4' "$configuration" >/dev/null; then
   signature_options+=(--ignore-resources)
 fi
 codesign "${signature_options[@]}" "$application"

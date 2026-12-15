@@ -10,7 +10,7 @@ jq --slurpfile inputs "$cloud/xcode-$version-inputs.json" \
   --slurpfile simulator "$cloud/prepare-simulator-tools.json" \
   --slurpfile flutter "$cloud/prepare-flutter.json" \
   --slurpfile android "$cloud/prepare-android.json" '
-  {configuration, sdks:.application.sdks, runtimes:$inputs[0].runtimes,
+  {configuration, sdks:.application.sdks, preservesXcodeBundle:(.preservesXcodeBundle == true), runtimes:$inputs[0].runtimes,
    versions: ({tuist:$tuist[0].formula.version, applesimutils:$simulator[0].formula.version}
      + ($casks[0].items | map({key:.cask.token,value:.cask.version}) | from_entries)
      + ($gems[0].packages | map({key:.name,value:.version}) | from_entries)),
