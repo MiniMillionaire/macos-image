@@ -174,6 +174,11 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
   if [[ "$pin_first_boot" == true && "$boot" == 1 ]]; then
     for attempt in {1..36}; do
       kill -0 "$vm_pid" || exit 1
+      # Activate socket-launched sshd before reading its newly generated identity from disk.
+      if ! /usr/bin/ssh-keyscan -T 3 -t ed25519 "$ip" >/dev/null 2>&1; then
+        sleep 1
+        continue
+      fi
       probe=$(mktemp -d "$log/.host-key.XXXXXXXX")
       cp -c "$TART_HOME/vms/$vm/disk.img" "$probe/disk.img"
       status=0
