@@ -166,4 +166,11 @@ change. If its boot files are missing, Apple's full installer reinstalls the
 same build over the guest. The volume owner authorizes the installation and
 the subsequent SIP change in Recovery. Acceptance checks SIP, authenticated
 root, service policy and screen-recording permissions on two cold boots.
+CoreSimulator can replace an inherited registration after authenticating its
+runtime for the new security policy. During construction the builder cold-boots
+the guest, waits for the replacement, verifies it with `simctl runtime verify
+--strict`, and removes its unusable predecessor with `--keep-asset`. Cold
+acceptance still requires a single available registration per runtime, a working
+iOS test app and an XCTest pass at both the early and delayed probes.
+
 Vanilla, Base, Xcode Full and AirBuild Full retain SIP on this release.

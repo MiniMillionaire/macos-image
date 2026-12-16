@@ -88,23 +88,27 @@ if [[ -n "$profile_id" ]] && jq -e '.profile.preset == "slim"' "$configuration" 
     )
   fi
 fi
-tart run builder --no-graphics --no-audio --no-clipboard > "$work/evidence/vm.log" 2>&1 &
-vm_pid=$!
-printf '%s\n' "$vm_pid" > "$work/evidence/vm.pid"
-tart ip builder --wait 180 > "$work/evidence/ip.txt"
-ip=$(cat "$work/evidence/ip.txt")
-[[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 options=(-F /dev/null -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$work/evidence/known_hosts"
   -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=3
   -o PubkeyAuthentication=no -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1)
 remote() { ssh "${options[@]}" "admin@$ip" "$@"; }
-ready=false
-for attempt in {1..120}; do
-  if remote true </dev/null > "$work/evidence/ssh-ready.log" 2>&1; then ready=true; break; fi
-  kill -0 "$vm_pid" || exit 1
-  sleep 0.5
-done
-[[ "$ready" == true ]] || exit 1
+start_guest() {
+  local boot_log=$1 attempt
+  ready=false
+  tart run builder --no-graphics --no-audio --no-clipboard > "$boot_log/vm.log" 2>&1 &
+  vm_pid=$!
+  printf '%s\n' "$vm_pid" > "$boot_log/vm.pid"
+  tart ip builder --wait 180 > "$boot_log/ip.txt"
+  ip=$(cat "$boot_log/ip.txt")
+  [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+  for attempt in {1..120}; do
+    if remote true </dev/null > "$boot_log/ssh-ready.log" 2>&1; then ready=true; break; fi
+    kill -0 "$vm_pid" || exit 1
+    sleep 0.5
+  done
+  [[ "$ready" == true ]] || exit 1
+}
+start_guest "$work/evidence"
 if [[ "$guest_sip" == disabled ]]; then
   remote '/usr/bin/csrutil status' | grep -Ex 'System Integrity Protection status: disabled[.]?'
   remote '/usr/bin/csrutil authenticated-root status' | grep -Ex 'Authenticated Root status: enabled[.]?'
@@ -143,12 +147,29 @@ if [[ -n "$spotlight_build" ]]; then
       select(.operation == "disable" and .build == $build)' > "$work/evidence/spotlight-indexing.json"
 fi
 remote 'rm -r /private/tmp/macos-image-components'
-remote 'sudo -n /sbin/shutdown -h now' </dev/null > "$work/evidence/shutdown.log" 2>&1 || true
-for attempt in {1..120}; do
-  kill -0 "$vm_pid" 2>/dev/null || break
-  sleep 1
-done
-if kill -0 "$vm_pid" 2>/dev/null; then printf 'Component installation guest did not shut down.\n' >&2; exit 1; fi
-wait "$vm_pid"
-vm_pid=
+shutdown_guest() {
+  local attempt
+  remote 'sudo -n /sbin/shutdown -h now' </dev/null > "$1/shutdown.log" 2>&1 || true
+  for attempt in {1..120}; do
+    kill -0 "$vm_pid" 2>/dev/null || break
+    sleep 1
+  done
+  if kill -0 "$vm_pid" 2>/dev/null; then printf 'Component installation guest did not shut down.\n' >&2; exit 1; fi
+  wait "$vm_pid"
+  vm_pid=
+}
+shutdown_guest "$work/evidence"
+if [[ "$guest_sip" == disabled ]]; then
+  finalization="$work/evidence/runtime-finalization"
+  mkdir "$finalization"
+  start_guest "$finalization"
+  scp "${options[@]}" "$requirements" "admin@$ip:/private/tmp/macos-image-runtime-requirements.json"
+  remote '/usr/bin/python3 - /private/tmp/macos-image-runtime-requirements.json' \
+    < "$root/scripts/guest/finalize-simulator-runtimes.py" > "$finalization/receipt.json"
+  remote 'rm /private/tmp/macos-image-runtime-requirements.json'
+  jq --slurpfile result "$finalization/receipt.json" '.runtimeFinalization = $result[0]' \
+    "$work/evidence/native-components.json" > "$finalization/components.json"
+  mv "$finalization/components.json" "$work/evidence/native-components.json"
+  shutdown_guest "$finalization"
+fi
 completed=true

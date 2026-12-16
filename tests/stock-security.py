@@ -31,6 +31,20 @@ migration = load("migration", "ci/stock-policy-migration.py")
 spotlight_probe = load("spotlight_indexing", "scripts/guest/spotlight-indexing.py")
 
 
+class SimulatorRegistrationTests(unittest.TestCase):
+    def test_retire_only_unusable_registrations_for_the_same_native_asset(self):
+        finalizer = load("simulator_finalizer", "scripts/guest/finalize-simulator-runtimes.py")
+        expected = {"24C64": {"platform": "iOS", "version": "27.3"}}
+        current = dict(build="24C64", version="27.3", identifier="new", state="Ready", deletable=True,
+                       kind="Patchable Cryptex Disk Image", path="/asset", platformIdentifier="com.apple.platform.iphonesimulator",
+                       runtimeIdentifier="com.apple.CoreSimulator.SimRuntime.iOS-27-3")
+        old = dict(current, identifier="old", state="Unusable")
+        self.assertEqual(finalizer.registrations([current, old], expected), ([current], ["old"]))
+        self.assertEqual(finalizer.registrations([current], expected), ([current], []))
+        for key, value in (("state", "Ready"), ("state", "Copying"), ("path", "/other"), ("deletable", False)):
+            self.assertEqual(finalizer.registrations([current, dict(old, **{key: value})], expected), ([], []))
+
+
 class PairedRecoveryTests(unittest.TestCase):
     def test_requires_the_boot_assets_together_in_the_current_volume_group(self):
         inspector = load("paired_recovery", "scripts/guest/check-paired-recovery.py")
