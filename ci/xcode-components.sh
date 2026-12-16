@@ -100,6 +100,8 @@ jq -e '.completed == true and .method == "xcodebuild"' \
   "$work/evidence/macos-image-components/receipt.json" > /dev/null
 cp "$work/evidence/macos-image-components/receipt.json" "$work/evidence/native-components.json"
 if [[ -n "$spotlight_build" ]]; then
+  remote "env EXPECTED_BUILD=$spotlight_build /usr/bin/python3 -" \
+    < "$root/scripts/guest/apply-launchd-policy.py" > "$work/evidence/launchd-overrides.json"
   remote "env EXPECTED_BUILD=$spotlight_build SPOTLIGHT_MODE=disable /usr/bin/python3 -" \
     < "$root/scripts/guest/spotlight-indexing.py" > "$work/evidence/spotlight.log"
   sed -n 's/^SPOTLIGHT_RECEIPT=//p' "$work/evidence/spotlight.log" | \
