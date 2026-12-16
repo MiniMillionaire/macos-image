@@ -153,7 +153,8 @@ does not preserve its digest. See [Releases](releases.md).
 
 ### Guest SIP for Golden Gate 27.3 Slim images
 
-Xcode Slim and AirBuild Slim require SIP disabled in the guest. Their shared
+New protected Slim profiles from macOS 27.3 onward must declare
+`xcodeSlimGuestSIP: "disabled"`. This applies to Xcode Slim and AirBuild Slim. Their shared
 service policy configures 103 Apple services across 105 launchd targets. On
 build 26C62 with SIP enabled, launchd acknowledged the overrides during
 construction and cleared all 105 on both cold boots. With guest SIP disabled,

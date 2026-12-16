@@ -63,7 +63,8 @@ profile_id=${IMAGE_PROFILE:-${MACOS_VERSION:-}}
 if [[ -n "$profile_id" ]] && jq -e '.profile.preset == "slim"' "$configuration" >/dev/null; then
   [[ "$profile_id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$profile_id" != *..* ]] || exit 1
   profile="$root/config/miso/$profile_id/profile.json"
-  guest_sip=$(jq -er '.xcodeSlimGuestSIP // "enabled" | select(. == "enabled" or . == "disabled")' "$profile")
+  source "$root/ci/offline-profile.sh"
+  guest_sip=$(xcode_slim_guest_sip "$profile")
   if [[ "$guest_sip" == disabled ]]; then
     spotlight_build=$(jq -er .target.build "$profile")
     (

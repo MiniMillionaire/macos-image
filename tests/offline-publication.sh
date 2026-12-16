@@ -6,6 +6,10 @@ trap 'rm -rf "$fixture"' EXIT
 mkdir -p "$fixture/ci" "$fixture/config/miso/test" "$fixture/bin"
 cp "$root/ci/"{offline-profile.sh,promote-offline-image.sh,cleanup-offline-candidates.sh,disk-shrink.jq} "$fixture/ci/"
 source "$fixture/ci/offline-profile.sh"
+[[ $(xcode_slim_guest_sip "$root/config/miso/27.3/profile.json") == disabled ]]
+[[ $(xcode_slim_guest_sip "$root/config/miso/26.6/profile.json") == enabled ]]
+jq '.target.version = "27.4" | del(.xcodeSlimGuestSIP)' "$root/config/miso/27.3/profile.json" > "$fixture/next.json"
+if xcode_slim_guest_sip "$fixture/next.json" >/dev/null 2>&1; then exit 1; fi
 export FIXTURE="$fixture" PATH="$fixture/bin:$PATH" IMAGE_PROFILE=test VARIANT=vanilla
 export GITHUB_ACTOR=cocoa-xu GH_TOKEN=fixture GITHUB_STEP_SUMMARY="$fixture/summary"
 profile="$fixture/config/miso/test/profile.json"

@@ -56,6 +56,16 @@ base_security_profile() {
     else "legacy" end' "$1"
 }
 
+xcode_slim_guest_sip() {
+  jq -er '
+    if .baseSecurityProfile == "stock-protections-no-screen-recording" and
+       (.target.version | split(".") | map(tonumber) | .[:2] >= [27,3]) then
+      .xcodeSlimGuestSIP | select(. == "disabled") // error("Protected Slim requires xcodeSlimGuestSIP=disabled")
+    else
+      (.xcodeSlimGuestSIP // "enabled") | select(. == "enabled" or . == "disabled")
+    end' "$1"
+}
+
 native_base_reference() {
   local profile=$1 base repository tag digest reference security
   security=$(base_security_profile "$profile") || return 1
