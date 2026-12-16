@@ -97,5 +97,5 @@ jq -n --slurpfile configuration "$configuration" --slurpfile images "$work/after
 if [[ -f "$work/record-installed-xcode.py" ]]; then
   source "$HOME/.zprofile"
   export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-  python3 "$work/record-installed-xcode.py"
+  CI=true FLUTTER_SUPPRESS_ANALYTICS=true python3 "$work/record-installed-xcode.py"
 fi
