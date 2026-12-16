@@ -114,7 +114,11 @@ if [[ "$guest_sip" == disabled ]]; then
   remote '/usr/bin/csrutil authenticated-root status' | grep -Ex 'Authenticated Root status: enabled[.]?'
 fi
 if [[ "$grow" == true ]]; then
-  remote '/bin/bash -s' < "$root/scripts/guest/grow-filesystem.sh" > "$work/evidence/grow-filesystem.log"
+  target_gb=$(tart get builder --format json | jq -er '.Disk | numbers | select(. > 0 and . == floor)')
+  for action in grow verify; do
+    remote "env TARGET_DISK_SIZE_GB=$target_gb APFS_RESIZE_ACTION=$action /bin/bash -s" \
+      < "$root/scripts/guest/grow-filesystem.sh" > "$work/evidence/$action-filesystem.log"
+  done
 fi
 remote 'mkdir /private/tmp/macos-image-components'
 scp "${options[@]}" "$configuration" "admin@$ip:/private/tmp/macos-image-components/xcode.json"
