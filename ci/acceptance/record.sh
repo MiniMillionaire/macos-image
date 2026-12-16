@@ -42,7 +42,7 @@ if [[ -f "$work/runtime/stock-construction.json" ]]; then
     --slurpfile ca1 "$work/runtime/stock-trust-1.log" --slurpfile ca2 "$work/runtime/stock-trust-2.log" \
     --slurpfile backup "$work/runtime/time-machine.log" \
     --slurpfile first "$work/runtime/stock-protections-1.log" --slurpfile second "$work/runtime/stock-protections-2.log" '
-    . + $construction[0] | .runtime += {securityProfile:$construction[0].baseSecurityProfile,
+    . + $construction[0] | .runtime += {securityProfile:($construction[0].guestSecurityProfile // $construction[0].baseSecurityProfile),
       securityBoots:[$first[0],$second[0]],certificateBoots:[$ca1[0],$ca2[0]],stoppedPrivacy:$privacy[0],timeMachine:$backup[0]}
   ' "$work/evidence/acceptance.json" > "$work/evidence/acceptance-stock.json"
   mv "$work/evidence/acceptance-stock.json" "$work/evidence/acceptance.json"
@@ -59,6 +59,11 @@ if [[ "$IMAGE_TYPE" == xcode && ${XCODE_FLAVOR:-full} == slim && -f "$work/runti
     .spotlightConstruction = $construction[0] | .runtime.spotlightBoots = [$first[0], $second[0]]
   ' "$work/evidence/acceptance.json" > "$work/evidence/acceptance-spotlight.json"
   mv "$work/evidence/acceptance-spotlight.json" "$work/evidence/acceptance.json"
+fi
+if [[ -f "$work/runtime/service-coverage-1.json" ]]; then
+  jq --slurpfile first "$work/runtime/service-coverage-1.json" --slurpfile second "$work/runtime/service-coverage-2.json" \
+    '.runtime.servicePolicyBoots = [$first[0],$second[0]]' "$work/evidence/acceptance.json" > "$work/evidence/acceptance-services.json"
+  mv "$work/evidence/acceptance-services.json" "$work/evidence/acceptance.json"
 fi
 if [[ -f "$work/runtime/system-policy-final.json" ]]; then
   jq --slurpfile policy "$work/runtime/system-policy-final.json" \

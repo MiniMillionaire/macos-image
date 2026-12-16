@@ -92,7 +92,10 @@ def validate(directory, profile, variant):
         parent = publication["parentReference"]
         require(re.fullmatch(re.escape(profile["repository"] + "-base@sha256:") + "[a-f0-9]{64}", parent),
                 "Unbound stock Base parent")
-        return {"baseSecurityProfile": PROFILE, "parentReference": parent, "certificateTrust": stock_ca.profile_pins(config)}
+        result = {"baseSecurityProfile": PROFILE, "parentReference": parent, "certificateTrust": stock_ca.profile_pins(config)}
+        if publication.get("xcodeFlavor") == "slim" and profile.get("xcodeSlimGuestSIP") == "disabled":
+            result["guestSecurityProfile"] = "sip-disabled-no-screen-recording"
+        return result
 
     require(variant == "base" and digest(publication["constructionSHA256"]), "Missing Base construction digest")
     evidence = read(directory / "construction.json", publication["constructionSHA256"])

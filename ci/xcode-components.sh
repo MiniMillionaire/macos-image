@@ -58,6 +58,28 @@ finish() {
 trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+guest_sip=enabled
+profile_id=${IMAGE_PROFILE:-${MACOS_VERSION:-}}
+if [[ -n "$profile_id" ]] && jq -e '.profile.preset == "slim"' "$configuration" >/dev/null; then
+  [[ "$profile_id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$profile_id" != *..* ]] || exit 1
+  profile="$root/config/miso/$profile_id/profile.json"
+  guest_sip=$(jq -er '.xcodeSlimGuestSIP // "enabled" | select(. == "enabled" or . == "disabled")' "$profile")
+  if [[ "$guest_sip" == disabled ]]; then
+    spotlight_build=$(jq -er .target.build "$profile")
+    (
+      umask 077
+      export PACKER_CONFIG="$root/config/packer.json"
+      export PKR_VAR_vm_name=builder PKR_VAR_guest_username=admin PKR_VAR_guest_password="${GUEST_PASSWORD:-admin}"
+      packer init "$root/templates/prepare-recovery.pkr.hcl" > "$work/packer-init.log" 2>&1
+      packer build -color=false "$root/templates/prepare-recovery.pkr.hcl" > "$work/prepare-recovery.log" 2>&1
+      if grep -Eq 'System Integrity Protection status: enabled[.]?$' "$work/prepare-recovery.log"; then
+        packer build -color=false "$root/templates/disable-sip.pkr.hcl" > "$work/recovery.log" 2>&1
+      else
+        grep -Eq 'System Integrity Protection status: disabled[.]?$' "$work/prepare-recovery.log"
+      fi
+    )
+  fi
+fi
 tart run builder --no-graphics --no-audio --no-clipboard > "$work/evidence/vm.log" 2>&1 &
 vm_pid=$!
 printf '%s\n' "$vm_pid" > "$work/evidence/vm.pid"
@@ -75,6 +97,10 @@ for attempt in {1..120}; do
   sleep 0.5
 done
 [[ "$ready" == true ]] || exit 1
+if [[ "$guest_sip" == disabled ]]; then
+  remote '/usr/bin/csrutil status' | grep -Ex 'System Integrity Protection status: disabled[.]?'
+  remote '/usr/bin/csrutil authenticated-root status' | grep -Ex 'Authenticated Root status: enabled[.]?'
+fi
 if [[ "$grow" == true ]]; then
   remote '/bin/bash -s' < "$root/scripts/guest/grow-filesystem.sh" > "$work/evidence/grow-filesystem.log"
 fi

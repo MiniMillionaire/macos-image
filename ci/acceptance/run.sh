@@ -236,13 +236,27 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
     scp "${options[@]}" "${profile%/*}/trust-classification.json" \
       "admin@$ip:/private/tmp/stock-trust-classification.json" >> "$log/scp.log" 2>&1
     remote_script "stock-trust-$boot" "$helpers/stock_trust.py"
-    remote_script "stock-protections-$boot" "$helpers/stock-protections.sh"
+    expected_sip=enabled
+    if jq -e '.guestSecurityProfile == "sip-disabled-no-screen-recording"' "$log/stock-construction.json" >/dev/null; then
+      [[ "$variant" == xcode && "$image_flavor" == slim ]] || exit 1
+      expected_sip=disabled
+    fi
+    remote_script "stock-protections-$boot" "$helpers/stock-protections.sh" "EXPECTED_GUEST_SIP=$expected_sip"
     jq -e --arg session "$boot_session" '.bootSession == $session' "$log/stock-protections-$boot.log" >/dev/null
     if [[ "$booted_spotlight" == true ]]; then
       remote_script "spotlight-$boot" "$root/scripts/guest/spotlight-indexing.py" SPOTLIGHT_MODE=verify
     fi
   fi
   system_policy "boot-$boot"
+  if [[ ${expected_sip:-enabled} == disabled ]]; then
+    jq -en --arg boot "$boot_session" --slurpfile observed "$log/system-policy-boot-$boot.json" \
+      --slurpfile plan "$log/system-policy-boot-$boot-receipt.json" '
+      [$plan[0].services[] | select(.status == "configured")] as $services |
+      select($observed[0].runtimeVerified == true and all($services[]; .state == "disabled")) |
+      [$services[] | .label as $label | .domains[] | [., $label]] | unique as $targets |
+      {bootSession:$boot,configuredServices:$observed[0].configuredServices,disabledTargets:($targets | length)} |
+      select(.configuredServices == ([$services[].label] | unique | length))' > "$log/service-coverage-$boot.json"
+  fi
   if [[ "$require_control_intents" == true ]]; then
     status=0
     remote "/usr/bin/perl -e 'alarm 30; exec @ARGV' /usr/bin/shortcuts list >/dev/null" \

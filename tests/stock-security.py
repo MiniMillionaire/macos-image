@@ -210,6 +210,33 @@ class StockPolicyTest(unittest.TestCase):
             bad["runtime"]["spotlightBoots"][1]["bootSession"] = sessions[0]
             self.assertFalse(qualifies(bad, "xcode"))
 
+        slim = copy.deepcopy(record)
+        slim["target"] = {"version": "27.3", "build": "26C62"}
+        slim["parentReference"] = "ghcr.io/minimillionaire/macos-golden-gate-base@sha256:" + "8" * 64
+        slim["guestSecurityProfile"] = slim["runtime"]["securityProfile"] = "sip-disabled-no-screen-recording"
+        slim["runtime"]["checks"] += ["system-policy-boot-1", "system-policy-boot-2",
+                                      "control-intents-boot-1", "control-intents-boot-2"]
+        for item in [slim["spotlightConstruction"], *slim["runtime"]["spotlightBoots"]]:
+            item["build"] = "26C62"
+        slim["runtime"]["servicePolicyBoots"] = [dict(bootSession=session, configuredServices=103, disabledTargets=105) for session in sessions]
+        for item in slim["runtime"]["certificateBoots"]:
+            item.update(appleRoots=147, rootCount=180)
+        self.assertFalse(qualifies(slim, "xcode"))
+        for item in slim["runtime"]["securityBoots"]:
+            item["sipEnabled"] = False
+        self.assertTrue(qualifies(slim, "xcode"))
+        for boot in range(2):
+            wrong = copy.deepcopy(slim)
+            wrong["runtime"]["securityBoots"][boot]["sipEnabled"] = True
+            self.assertFalse(qualifies(wrong, "xcode"))
+            wrong["runtime"]["securityBoots"][boot].update(sipEnabled=False, authenticatedRootEnabled=False)
+            self.assertFalse(qualifies(wrong, "xcode"))
+        for key, value in (("configuredServices", 102), ("disabledTargets", 104), ("bootSession", sessions[0])):
+            wrong = copy.deepcopy(slim)
+            wrong["runtime"]["servicePolicyBoots"][1][key] = value
+            self.assertFalse(qualifies(wrong, "xcode"))
+        slim["xcodeFlavor"] = "full"
+        self.assertFalse(qualifies(slim, "xcode"))
 
     def test_legacy_evidence_cannot_qualify_either_stock_target(self):
         for version, (build, _, _) in migration.TARGETS.items():

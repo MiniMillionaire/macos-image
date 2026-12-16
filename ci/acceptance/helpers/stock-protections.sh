@@ -4,7 +4,8 @@ set -euo pipefail
    $(/usr/bin/sw_vers -buildVersion) == "$EXPECTED_BUILD" ]] || exit 1
 sip=$(/usr/bin/csrutil status)
 authenticated=$(/usr/bin/csrutil authenticated-root status)
-[[ ${sip%.} == 'System Integrity Protection status: enabled' &&
+case ${EXPECTED_GUEST_SIP:?} in enabled|disabled) ;; *) exit 1 ;; esac
+[[ ${sip%.} == "System Integrity Protection status: $EXPECTED_GUEST_SIP" &&
    ${authenticated%.} == 'Authenticated Root status: enabled' ]] || {
   printf '%s\n%s\n' "$sip" "$authenticated" >&2
   exit 1
@@ -25,5 +26,5 @@ PYTHON
 )
 [[ "$access" == false ]] || { printf 'Unexpected screen recording access for the SSH probe.\n' >&2; exit 1; }
 session=$(/usr/sbin/sysctl -n kern.bootsessionuuid)
-/opt/homebrew/bin/jq -cn --arg boot "$session" \
-  '{bootSession:$boot,sipEnabled:true,authenticatedRootEnabled:true,loginUsers:["admin"],sshProbeScreenRecordingAllowed:false}'
+/opt/homebrew/bin/jq -cn --arg boot "$session" --arg sip "${sip%.}" \
+  '{bootSession:$boot,sipEnabled:($sip == "System Integrity Protection status: enabled"),authenticatedRootEnabled:true,loginUsers:["admin"],sshProbeScreenRecordingAllowed:false}'

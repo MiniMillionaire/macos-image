@@ -36,6 +36,7 @@ build {
 
   provisioner "shell" {
     inline = [
+      "/usr/bin/csrutil status",
       "sudo languagesetup -langspec 0",
       "sudo nvram prev-lang:kbd=en-US:0",
     ]

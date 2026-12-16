@@ -21,12 +21,18 @@ def spotlight:
   checked(["spotlight-1", "spotlight-2"]);
 def stock_security:
   native_final as $native |
+  ($native and $variant == "xcode" and .xcodeFlavor == "slim") as $slim |
+  (if $slim then .guestSecurityProfile == "sip-disabled-no-screen-recording" and
+    (.runtime.servicePolicyBoots | type == "array" and length == 2 and all(.[]; .configuredServices == 103 and .disabledTargets == 105)) and
+    (.runtime.servicePolicyBoots | map(.bootSession)) == (.runtime.securityBoots | map(.bootSession)) and
+    checked(["system-policy-boot-1","system-policy-boot-2","control-intents-boot-1","control-intents-boot-2"])
+   else (.guestSecurityProfile // .baseSecurityProfile) == .baseSecurityProfile end) and
   .baseSecurityProfile == "stock-protections-no-screen-recording" and
   (if $native and $variant == "base" then .constructionVMStarted == false
-   else .constructionVMStarted == true end) and .runtime.securityProfile == .baseSecurityProfile and
+   else .constructionVMStarted == true end) and .runtime.securityProfile == (.guestSecurityProfile // .baseSecurityProfile) and
   .runtime.authenticationVerified == true and
   (.runtime.securityBoots | type == "array" and length == 2 and
-    all(.[]; (.bootSession | session) and .sipEnabled == true and .authenticatedRootEnabled == true and
+    all(.[]; (.bootSession | session) and .sipEnabled == ($slim | not) and .authenticatedRootEnabled == true and
       .loginUsers == ["admin"] and .sshProbeScreenRecordingAllowed == false) and (map(.bootSession | ascii_downcase) | unique | length == 2)) and
   (.certificateTrust.profileSnapshotSHA256 | sha) and (.certificateTrust.profileClassificationSHA256 | sha) and
   (.runtime.certificateBoots | type == "array" and length == 2 and

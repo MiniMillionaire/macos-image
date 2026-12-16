@@ -486,6 +486,9 @@ export_image() {
       "$evidence/xcode-$XCODE_VERSION.json" "$evidence/xcode-$XCODE_VERSION-inputs.json" "$work/native-xcode" || component_status=$?
     cp -R "$work/native-xcode/evidence" "$evidence/native-components"
     [[ "$component_status" == 0 ]] || return "$component_status"
+    if [[ -f "$work/native-xcode/evidence/spotlight-indexing.json" ]]; then
+      cp "$work/native-xcode/evidence/spotlight-indexing.json" "$evidence/spotlight-indexing.json"
+    fi
     rm -r "$images/$VARIANT"
     mv "$work/native-xcode/vm" "$images/$VARIANT"
     jq -n --slurpfile components "$evidence/native-components/native-components.json" \

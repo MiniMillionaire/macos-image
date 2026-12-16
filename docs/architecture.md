@@ -150,3 +150,13 @@ Only then does it update the version or latest tag. Xcode publications are
 recorded in a GitHub Release named for the combined macOS-Xcode tag. Recovery preserves the original export:
 Tart includes an upload timestamp in its manifest, so exporting the same VM again
 does not preserve its digest. See [Releases](releases.md).
+
+### Guest SIP for Golden Gate 27.3 Slim images
+
+Xcode Slim and AirBuild Slim require SIP disabled in the guest. Their shared
+service policy configures 103 Apple services across 105 launchd targets. On
+build 26C62 with SIP enabled, launchd acknowledged the overrides during
+construction and cleared them at cold boot. The release profile selects guest
+Recovery for this change. Acceptance checks the SIP state, authenticated
+root, service policy and screen-recording permissions on two cold boots.
+Vanilla, Base and Xcode Full retain SIP on this release.

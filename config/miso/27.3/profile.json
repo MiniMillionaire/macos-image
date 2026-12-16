@@ -10,6 +10,7 @@
   "diskBytes": 68719476736,
   "repository": "ghcr.io/minimillionaire/macos-golden-gate",
   "baseSecurityProfile": "stock-protections-no-screen-recording",
+  "xcodeSlimGuestSIP": "disabled",
   "nativeBase": "ghcr.io/minimillionaire/macos-golden-gate-base:27.3",
   "homebrewCommit": "013bf00d550d9645bbbb3bc62071157d5069ec9f"
 }

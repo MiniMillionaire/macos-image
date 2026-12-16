@@ -107,6 +107,9 @@ fi
 /bin/bash "$root/ci/xcode-components.sh" "$TART_HOME/vms/candidate" "$xcode" "$requirements" "$work/native-components"
 cp -R "$work/native-components/evidence" "$evidence/native-components"
 cp -R "$work/native-components/evidence/macos-image-components/cloud/." "$evidence/"
+if [[ -f "$work/native-components/evidence/spotlight-indexing.json" ]]; then
+  cp "$work/native-components/evidence/spotlight-indexing.json" "$evidence/spotlight-indexing.json"
+fi
 mv "$evidence/runtime-requirements.json" "$requirements"
 output="$work/native-components/vm"
 if [[ "$XCODE_FLAVOR" == slim && "$stock" != true ]]; then

@@ -156,6 +156,9 @@ if [[ "$upload" == true ]]; then
     labels+=(--label "dev.macos-image.base-security-profile=$security")
   fi
   if [[ "$VARIANT" == xcode ]]; then
+    if jq -e '.guestSecurityProfile == "sip-disabled-no-screen-recording"' "$record" >/dev/null; then
+      labels+=(--label 'dev.macos-image.guest-sip=disabled')
+    fi
     labels+=(--label "dev.macos-image.xcode-flavor=${XCODE_FLAVOR:-full}"
       --label "dev.macos-image.xcode-version=$(jq -r .xcodeConfiguration.version "$record")"
       --label "dev.macos-image.xcode-build=$(jq -r .xcodeConfiguration.build "$record")")
