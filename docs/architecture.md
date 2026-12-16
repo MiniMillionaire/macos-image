@@ -156,7 +156,13 @@ does not preserve its digest. See [Releases](releases.md).
 Xcode Slim and AirBuild Slim require SIP disabled in the guest. Their shared
 service policy configures 103 Apple services across 105 launchd targets. On
 build 26C62 with SIP enabled, launchd acknowledged the overrides during
-construction and cleared them at cold boot. The release profile selects guest
-Recovery for this change. Acceptance checks the SIP state, authenticated
+construction and cleared all 105 on both cold boots. With guest SIP disabled,
+the same repaired image retained all 105 on both cold boots. The native
+verifier checked each service's disabled override and process state.
+
+The builder checks the paired Recovery volume before requesting the SIP
+change. If its boot files are missing, Apple's full installer reinstalls the
+same build over the guest. The volume owner authorizes the installation and
+the subsequent SIP change in Recovery. Acceptance checks SIP, authenticated
 root, service policy and screen-recording permissions on two cold boots.
-Vanilla, Base and Xcode Full retain SIP on this release.
+Vanilla, Base, Xcode Full and AirBuild Full retain SIP on this release.

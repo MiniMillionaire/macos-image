@@ -31,6 +31,27 @@ migration = load("migration", "ci/stock-policy-migration.py")
 spotlight_probe = load("spotlight_indexing", "scripts/guest/spotlight-indexing.py")
 
 
+class PairedRecoveryTests(unittest.TestCase):
+    def test_requires_the_boot_assets_together_in_the_current_volume_group(self):
+        inspector = load("paired_recovery", "scripts/guest/check-paired-recovery.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            group = str(uuid.uuid4()).upper()
+            assets = ("System/Library/Caches/apticket.der", "System/Library/Caches/com.apple.kernelcaches/kernelcache",
+                      "usr/standalone/firmware/arm64eBaseSystem.dmg")
+            for index, asset in enumerate(assets):
+                path = root / group / "boot" / str(index) / asset
+                path.parent.mkdir(parents=True)
+                path.touch()
+            self.assertFalse(inspector.has_boot_assets(root, group))
+            for asset in assets:
+                path = root / group / "boot" / "current" / asset
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            self.assertTrue(inspector.has_boot_assets(root, group))
+            self.assertFalse(inspector.has_boot_assets(root, str(uuid.uuid4()).upper()))
+
+
 class SpotlightTests(unittest.TestCase):
     def test_requires_explicit_disabled_state_for_the_requested_mount(self):
         path = "/System/Volumes/Data"

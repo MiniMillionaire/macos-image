@@ -71,8 +71,15 @@ if [[ -n "$profile_id" ]] && jq -e '.profile.preset == "slim"' "$configuration" 
       export PACKER_CONFIG="$root/config/packer.json"
       export PKR_VAR_vm_name=builder PKR_VAR_guest_username=admin PKR_VAR_guest_password="${GUEST_PASSWORD:-admin}"
       packer init "$root/templates/prepare-recovery.pkr.hcl" > "$work/packer-init.log" 2>&1
-      packer build -color=false "$root/templates/prepare-recovery.pkr.hcl" > "$work/prepare-recovery.log" 2>&1
+      packer build -color=false -var inspect_paired_recovery=true "$root/templates/prepare-recovery.pkr.hcl" > "$work/prepare-recovery.log" 2>&1
       if grep -Eq 'System Integrity Protection status: enabled[.]?$' "$work/prepare-recovery.log"; then
+        if grep -Eq 'PAIRED_RECOVERY=incomplete$' "$work/prepare-recovery.log"; then
+          export PKR_VAR_expected_version PKR_VAR_expected_build=$spotlight_build
+          PKR_VAR_expected_version=$(jq -er .target.version "$profile")
+          packer build -color=false "$root/templates/repair-slim-recovery.pkr.hcl" > "$work/repair-recovery.log" 2>&1
+        else
+          grep -Eq 'PAIRED_RECOVERY=ready$' "$work/prepare-recovery.log"
+        fi
         packer build -color=false "$root/templates/disable-sip.pkr.hcl" > "$work/recovery.log" 2>&1
       else
         grep -Eq 'System Integrity Protection status: disabled[.]?$' "$work/prepare-recovery.log"

@@ -22,6 +22,11 @@ variable "guest_password" {
   sensitive = true
 }
 
+variable "inspect_paired_recovery" {
+  type    = bool
+  default = false
+}
+
 source "tart-cli" "prepare" {
   vm_name            = var.vm_name
   headless           = true
@@ -39,6 +44,18 @@ build {
       "/usr/bin/csrutil status",
       "sudo languagesetup -langspec 0",
       "sudo nvram prev-lang:kbd=en-US:0",
+    ]
+  }
+
+  provisioner "file" {
+    source      = "${path.root}/../scripts/guest/check-paired-recovery.py"
+    destination = "/tmp/macos-image-check-paired-recovery.py"
+  }
+
+  provisioner "shell" {
+    inline = [
+      "if [ '${var.inspect_paired_recovery}' = true ]; then sudo -n /usr/bin/python3 /tmp/macos-image-check-paired-recovery.py; fi",
+      "rm /tmp/macos-image-check-paired-recovery.py",
     ]
   }
 }
