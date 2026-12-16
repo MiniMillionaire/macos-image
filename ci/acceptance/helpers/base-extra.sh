@@ -21,12 +21,6 @@ tart-guest-agent --version
 git lfs version
 [[ $(git config --global --get credential.https://dev.azure.com.useHttpPath) == true ]] || exit 1
 [[ -n $(git config --global --get-all credential.helper) ]] || exit 1
-case "$(sw_vers -productVersion)/$(sw_vers -buildVersion)" in
-  26.6/25G72|26.6.1/25G76|27.3/26C62)
-    sip=$(csrutil status)
-    [[ ${sip%.} == 'System Integrity Protection status: enabled' ]] || { printf '%s\n' "$sip" >&2; exit 1; } ;;
-  *) csrutil status | grep -F 'disabled' ;;
-esac
 csrutil authenticated-root status | grep -F 'enabled'
 automationmodetool status
 for right in authenticate-webdeveloper is-webdeveloper com.apple.safaridriver.allow; do

@@ -26,6 +26,7 @@ fi
 expected_version=$(jq -er .target.version "$run/cloud/publication.json")
 expected_build=$(jq -er .target.build "$run/cloud/publication.json")
 security=legacy
+expected_sip=
 if [[ "$variant" != vanilla ]]; then
   source "$root/ci/offline-profile.sh"
   profile="$root/config/miso/${MACOS_VERSION:?}/profile.json"
@@ -33,6 +34,14 @@ if [[ "$variant" != vanilla ]]; then
   security=$(base_security_profile "$profile")
   if [[ "$security" != legacy ]]; then
     /usr/bin/python3 "$root/ci/acceptance/stock-construction.py" "$run/cloud" "$profile" "$variant" > "$log/stock-construction.json"
+    if [[ "$variant" == xcode ]]; then
+      jq -e --arg flavor "${XCODE_FLAVOR:-full}" '(.xcodeFlavor // "full") == $flavor' "$run/cloud/publication.json" >/dev/null
+    fi
+    expected_sip=enabled
+    if jq -e '.guestSecurityProfile == "sip-disabled-no-screen-recording"' "$log/stock-construction.json" >/dev/null; then
+      [[ "$variant" == xcode && "$image_flavor" == slim ]] || exit 1
+      expected_sip=disabled
+    fi
   fi
 fi
 require_control_intents=false
@@ -118,7 +127,7 @@ remote_script() {
   local status=0 timeout=900 interpreter=/bin/bash
   if [[ "$file" == *.py ]]; then interpreter=/usr/bin/python3; fi
   if [[ "$name" == runtime-startup ]]; then timeout=1800; fi
-  remote "env EXPECTED_VERSION=$expected_version EXPECTED_BUILD=$expected_build BASE_SECURITY_PROFILE=$security $* /usr/bin/perl -e 'alarm $timeout; exec @ARGV' $interpreter /private/tmp/miso-acceptance-step.sh" </dev/null 2>&1 | tee "$log/$name.log" || status=$?
+  remote "env EXPECTED_VERSION=$expected_version EXPECTED_BUILD=$expected_build BASE_SECURITY_PROFILE=$security EXPECTED_GUEST_SIP=$expected_sip $* /usr/bin/perl -e 'alarm $timeout; exec @ARGV' $interpreter /private/tmp/miso-acceptance-step.sh" </dev/null 2>&1 | tee "$log/$name.log" || status=$?
   printf '::endgroup::\n'
   printf '%s %s\n' "$name" "$status" >> "$log/checks.tsv"
   return "$status"
@@ -236,19 +245,14 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
     scp "${options[@]}" "${profile%/*}/trust-classification.json" \
       "admin@$ip:/private/tmp/stock-trust-classification.json" >> "$log/scp.log" 2>&1
     remote_script "stock-trust-$boot" "$helpers/stock_trust.py"
-    expected_sip=enabled
-    if jq -e '.guestSecurityProfile == "sip-disabled-no-screen-recording"' "$log/stock-construction.json" >/dev/null; then
-      [[ "$variant" == xcode && "$image_flavor" == slim ]] || exit 1
-      expected_sip=disabled
-    fi
-    remote_script "stock-protections-$boot" "$helpers/stock-protections.sh" "EXPECTED_GUEST_SIP=$expected_sip"
+    remote_script "stock-protections-$boot" "$helpers/stock-protections.sh"
     jq -e --arg session "$boot_session" '.bootSession == $session' "$log/stock-protections-$boot.log" >/dev/null
     if [[ "$booted_spotlight" == true ]]; then
       remote_script "spotlight-$boot" "$root/scripts/guest/spotlight-indexing.py" SPOTLIGHT_MODE=verify
     fi
   fi
   system_policy "boot-$boot"
-  if [[ ${expected_sip:-enabled} == disabled ]]; then
+  if [[ $expected_sip == disabled ]]; then
     jq -en --arg boot "$boot_session" --slurpfile observed "$log/system-policy-boot-$boot.json" \
       --slurpfile plan "$log/system-policy-boot-$boot-receipt.json" '
       [$plan[0].services[] | select(.status == "configured")] as $services |

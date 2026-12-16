@@ -59,3 +59,21 @@ export CONSOLE_USER=admin
 if /bin/bash "$root/ci/acceptance/helpers/guest.sh" > "$fixture/log" 2>&1; then exit 1; fi
 [[ -f "$REACHED_GROUP" ]] || exit 1
 printf 'PASS: guest acceptance checks the exact macOS build, SSH user and logged-in console session.\n'
+
+sed -n '/^verify_sip() {$/,/^}$/p' "$root/scripts/guest/verify-image.sh" > "$fixture/verify-sip.sh"
+source "$fixture/verify-sip.sh"
+csrutil() { printf 'System Integrity Protection status: %s.\n' "$reported_sip"; }
+check_sip() {
+  local EXPECTED_VERSION=$1 EXPECTED_BUILD=$2 IMAGE_PROFILE=$3 IMAGE_FLAVOR=$4 EXPECTED_GUEST_SIP=$5
+  local reported_sip=$6
+  verify_sip
+  if [[ $reported_sip == enabled ]]; then reported_sip=disabled; else reported_sip=enabled; fi
+  if verify_sip >/dev/null 2>&1; then return 1; fi
+}
+check_sip 27.3 26C62 base slim disabled disabled
+check_sip 27.3 26C62 xcode slim '' disabled
+check_sip 27.3 26C62 xcode full '' enabled
+check_sip 27.3 26C62 base standard '' enabled
+check_sip 26.6.1 25G76 xcode slim '' enabled
+check_sip 27.2.1 26B131 base standard '' disabled
+printf 'PASS: guest SIP matches the protected image flavor and historical policy.\n'

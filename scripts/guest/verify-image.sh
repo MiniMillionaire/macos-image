@@ -114,6 +114,22 @@ verify_vanilla() {
   sudo -n true
 }
 
+verify_sip() {
+  local expected_sip=${EXPECTED_GUEST_SIP:-} sip
+  if [[ -z "$expected_sip" ]]; then
+    case "$EXPECTED_VERSION/$EXPECTED_BUILD/$IMAGE_PROFILE/${IMAGE_FLAVOR:-standard}" in
+      27.3/26C62/xcode/slim) expected_sip=disabled ;;
+      26.6/25G72/*|26.6.1/25G76/*|27.3/26C62/*) expected_sip=enabled ;;
+    esac
+  fi
+  sip=$(csrutil status)
+  case "$expected_sip" in
+    enabled|disabled) [[ ${sip%.} == "System Integrity Protection status: $expected_sip" ]] ;;
+    '') grep -F disabled <<< "$sip" >/dev/null ;;
+    *) return 1 ;;
+  esac || { printf '%s\n' "$sip" >&2; return 1; }
+}
+
 verify_base() {
   source "$HOME/.zprofile"
   test -d /Users/runner
@@ -122,12 +138,7 @@ verify_base() {
   for tool in brew git gh jq node npm pnpm rbenv tart-guest-agent yarn; do
     command -v "$tool" >/dev/null
   done
-  case "$(sw_vers -productVersion)/$(sw_vers -buildVersion)" in
-    26.6/25G72|26.6.1/25G76|27.3/26C62)
-      sip=$(csrutil status)
-      [[ ${sip%.} == 'System Integrity Protection status: enabled' ]] || { printf '%s\n' "$sip" >&2; exit 1; } ;;
-    *) csrutil status | grep -F disabled >/dev/null ;;
-  esac
+  verify_sip
   sudo launchctl print system/dev.macos-image.tart-guest-daemon >/dev/null
 }
 
