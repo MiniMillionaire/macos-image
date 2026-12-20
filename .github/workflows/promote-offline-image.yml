@@ -57,7 +57,7 @@ jobs:
     runs-on: ${{ inputs.local_publication != '' && fromJSON('["self-hosted","macOS","ARM64","macos-image-secondary"]') || fromJSON(inputs.image_type == 'xcode' && '["xcode-27"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: ${{ inputs.local_publication != '' && 180 || 15 }}
     env:
-      MISO_VERSION: ${{ inputs.macos_version == '27.3' && '0.5.32' || '0.5.27' }}
+      MISO_VERSION: ${{ (inputs.macos_version == '27.3' || inputs.macos_version == '27.4-beta1') && '0.5.32' || '0.5.27' }}
     permissions:
       contents: read
       packages: write
