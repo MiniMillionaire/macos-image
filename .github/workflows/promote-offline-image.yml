@@ -97,7 +97,7 @@ jobs:
           MISO_REGISTRY_USERNAME: ${{ github.actor }}
           MISO_REGISTRY_PASSWORD: ${{ github.token }}
         run: bash ci/publish-local-image.sh
-      - name: Update stable image aliases
+      - name: Update image aliases
         if: inputs.local_publication != '' || inputs.aliases_only
         env:
           LOCAL_PUBLICATION: ${{ inputs.local_publication }}

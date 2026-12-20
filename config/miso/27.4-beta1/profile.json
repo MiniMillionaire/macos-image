@@ -8,6 +8,7 @@
   "ipswSHA256": "e53cd235c79c985a0a0af5d42bf2c54a5e62ece6e8c1d790ab2d26d4eea02009",
   "diskBytes": 68719476736,
   "repository": "ghcr.io/minimillionaire/macos-golden-gate",
+  "prereleaseAlias": "27.4-beta",
   "publication": {
     "tag": "27.4-beta1",
     "prerelease": true

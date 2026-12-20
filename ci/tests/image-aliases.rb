@@ -86,8 +86,12 @@ class ImageAliasesTest < Minitest::Test
     receipt = {status: 'published', reference: reference, tag: tag, acceptance: @acceptance,
       anonymousManifestVerified: true, anonymousConfigVerified: true}
     File.write(File.join(@directory, 'publication.json'), JSON.generate(receipt))
-    File.write(File.join(@root, 'config/miso/test/profile.json'),
-      JSON.generate(target: target, repository: 'ghcr.io/minimillionaire/macos-fixture'))
+    profile = {target: target, repository: 'ghcr.io/minimillionaire/macos-fixture'}
+    if @prerelease_alias
+      profile.merge!(prereleaseAlias: @prerelease_alias,
+        publication: {tag: tag, prerelease: @acceptance['prerelease']})
+    end
+    File.write(File.join(@root, 'config/miso/test/profile.json'), JSON.generate(profile))
   end
 
   def publish(*arguments)
@@ -150,6 +154,65 @@ class ImageAliasesTest < Minitest::Test
 
   def test_changed_version_binding_is_rejected_before_alias_mutation
     @wrong_primary = true
+    success, = publish
+    refute success
+    assert_empty @state['retags']
+  end
+
+  def prepare_prerelease_alias
+    @acceptance['variant'] = 'vanilla'
+    @acceptance.delete('xcodeConfiguration')
+    @acceptance['prerelease'] = true
+    @custom_tag = '26.7.3-beta1'
+    @prerelease_alias = '26.7.3-beta'
+  end
+
+  def test_configured_prerelease_alias_preserves_latest_and_is_idempotent
+    prepare_prerelease_alias
+    stable = manifest('26.7.2')
+    @state['tags']['latest'] = stable
+    success, output = publish('--check')
+    assert success, output
+    assert_empty @state['retags']
+    success, output = publish
+    assert success, output
+    assert_equal ['26.7.3-beta'], @state['retags']
+    assert_equal @state['sourceManifest'], @state['tags']['26.7.3-beta']
+    assert_equal stable, @state['tags']['latest']
+    @state['retags'] = []
+    success, output = publish
+    assert success, output
+    assert_empty @state['retags']
+  end
+
+  def test_prerelease_alias_cannot_replace_another_digest
+    prepare_prerelease_alias
+    existing = manifest('26.7.2')
+    @state['tags']['26.7.3-beta'] = existing
+    success, = publish
+    refute success
+    assert_empty @state['retags']
+    assert_equal existing, @state['tags']['26.7.3-beta']
+  end
+
+  def test_prerelease_alias_rejects_stable_cross_version_and_cross_channel_names
+    prepare_prerelease_alias
+    %w[latest 26.7.4-beta 26.7.3-rc].each do |alias_name|
+      @prerelease_alias = alias_name
+      success, = publish
+      refute success
+      assert_empty @state['retags']
+    end
+  end
+
+  def test_prerelease_alias_requires_a_numbered_prerelease
+    prepare_prerelease_alias
+    @acceptance['prerelease'] = false
+    success, = publish
+    refute success
+    assert_empty @state['retags']
+    @acceptance['prerelease'] = true
+    @custom_tag = '26.7.3-beta'
     success, = publish
     refute success
     assert_empty @state['retags']
