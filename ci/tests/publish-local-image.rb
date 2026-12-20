@@ -59,7 +59,7 @@ class PublishLocalImageTest < Minitest::Test
     FileUtils.mkdir_p([@directory, @source, @bin, File.join(@root, 'ci'), File.join(@root, 'config/miso/test')])
     @script = File.join(@root, 'ci/publish-local-image.sh')
     FileUtils.cp(File.expand_path('../publish-local-image.sh', __dir__), @script)
-    %w[shrink-image.sh disk-shrink.jq].each do |name|
+    %w[shrink-image.sh disk-shrink.jq offline-profile.sh].each do |name|
       FileUtils.cp(File.expand_path("../#{name}", __dir__), File.join(@root, 'ci', name))
     end
     %w[curl miso oras].each { |name| File.symlink(File.expand_path(__FILE__), File.join(@bin, name)) }
