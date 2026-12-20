@@ -17,7 +17,7 @@ static void transfer(int fd, void *data, size_t size, int writing) {
     uint8_t *bytes = data;
     while (size) {
         ssize_t count = writing ? write(fd, bytes, size) : read(fd, bytes, size);
-        require(count > 0, "Incomplete RFB transfer");
+        if (count <= 0) { fprintf(stderr, "Incomplete RFB transfer\n"); exit(3); }
         bytes += count;
         size -= (size_t)count;
     }
@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
     if (connect(fd, (struct sockaddr *)&address, sizeof(address)) != 0) {
         perror("VNC connect");
         close(fd);
-        return 1;
+        return 3;
     }
     uint8_t banner[12];
     transfer(fd, banner, sizeof(banner), 0);

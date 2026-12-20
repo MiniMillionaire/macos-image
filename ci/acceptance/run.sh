@@ -117,7 +117,8 @@ vnc() {
   /usr/bin/env \
     "SSH_ASKPASS=$SSH_ASKPASS" SSH_ASKPASS_REQUIRE=force DISPLAY=:0 \
     "VNC_AUTH=${VNC_AUTH:-}" "VNC_AUTH_ONLY=$security" \
-    /bin/sh -c 'umask 022; exec "$@"' vnc-client "$run/tools/vnc-smoke" "$@"
+    /bin/sh -c 'umask 022; exec "$@"' vnc-client \
+    /bin/bash "$helpers/vnc-probe.sh" "$run/tools/vnc-smoke" "$@"
 }
 remote_script() {
   local name=$1 file=$2

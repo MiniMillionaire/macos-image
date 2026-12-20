@@ -32,6 +32,8 @@ on:
       - ci/acceptance/helpers/guest.sh
       - ci/acceptance/helpers/bootstrap-runtime.sh
       - ci/acceptance/helpers/vnc-smoke.c
+      - ci/acceptance/helpers/vnc-probe.sh
+      - tests/vnc-probe.py
       - ci/acceptance/helpers/xcode-gui.sh
       - ci/acceptance/helpers/accessibility-layout.sh
       - ci/acceptance/run.sh
@@ -131,6 +133,7 @@ jobs:
       - run: /bin/bash tests/bootstrap-runtime.sh
       - run: /bin/bash tests/acceptance-no-screen-capture.sh
       - run: python3 tests/stock-security.py
+      - run: python3 tests/vnc-probe.py
       - run: python3 tests/stock-ca.py
       - run: python3 tests/final-base-acceptance.py
       - run: python3 tests/screen-sharing-policy.py
