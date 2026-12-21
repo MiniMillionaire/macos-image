@@ -24,6 +24,7 @@ on:
       - ci/acceptance/helpers/time-machine-state.py
       - ci/acceptance/stock-*.py
       - ci/acceptance/stock_ca.py
+      - ci/acceptance/inspect-privacy.sh
       - ci/acceptance/helpers/stock_trust.py
       - tests/stock-ca.py
       - ci/acceptance/helpers/stock-protections.sh

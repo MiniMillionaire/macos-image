@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "target": {
+    "version": "27.4",
+    "build": "26D5036g"
+  },
+  "indexVersion": 100,
+  "mdsSHA256": "5904175623922f354e780dd521537db1ffdd41632ad29ca5fd73abc57cbcfca7",
+  "tartVersion": "0.16.0"
+}

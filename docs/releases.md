@@ -81,6 +81,17 @@ commit, the Base configuration pins its release, and that commit identifies the
 Portable Ruby version. Promotion requires the successful `bootstrap-runtime`
 check in the acceptance receipt.
 
+The `27.4-beta1` Base profile targets macOS 27.4 build `26D5036g` and uses
+`stock-protections-no-screen-recording`. Construction runs offline from the
+matching Vanilla image. Acceptance uses a disposable clone and requires SIP,
+Authenticated Root, Screen Recording consent, the pinned Homebrew bootstrap,
+and the measured certificate roots across two cold boots. Publication uses
+`27.4-beta1` and the `27.4-beta` alias without advancing stable tags.
+Stopped privacy inspection uses `MISO_ROOT_COMMAND` or noninteractive `sudo`
+to read root-owned TCC stores while preserving filesystem ownership.
+The security stage revokes the recognized inherited MISO Screen Recording grant
+and performs a fresh read-only consent audit; unknown grants fail construction.
+
 Use **Re-run failed jobs** on the same runner to reuse an unchanged completed
 construction or acceptance. The durable recipe must still match the commit,
 profile, MISO version and publication mode. An interrupted construction restarts

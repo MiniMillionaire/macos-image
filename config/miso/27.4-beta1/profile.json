@@ -12,5 +12,7 @@
   "publication": {
     "tag": "27.4-beta1",
     "prerelease": true
-  }
+  },
+  "baseSecurityProfile": "stock-protections-no-screen-recording",
+  "homebrewCommit": "013bf00d550d9645bbbb3bc62071157d5069ec9f"
 }

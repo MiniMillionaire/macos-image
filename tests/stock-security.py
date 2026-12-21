@@ -245,6 +245,28 @@ class StockPolicyTest(unittest.TestCase):
             bad["runtime"]["spotlightBoots"][1]["bootSession"] = sessions[0]
             self.assertFalse(qualifies(bad, "xcode"))
 
+        for version, build in (("27.3", "26C62"), ("27.4", "26D5036g")):
+            native = copy.deepcopy(record)
+            native["target"] = {"version": version, "build": build}
+            native["constructionVMStarted"] = False
+            native["construction"].update(target=native["target"], vmStarted=False,
+                                           buildJournalSHA256="7" * 64, recipeSHA256="8" * 64)
+            native["construction"].pop("source")
+            native["construction"].pop("certificateInputsSHA256")
+            for boot in native["runtime"]["certificateBoots"]:
+                boot.update(appleRoots=147, rootCount=180)
+            self.assertTrue(qualifies(native))
+            wrong = copy.deepcopy(native)
+            wrong["constructionVMStarted"] = True
+            self.assertFalse(qualifies(wrong))
+            wrong = copy.deepcopy(native)
+            wrong["construction"]["vmStarted"] = True
+            self.assertFalse(qualifies(wrong))
+            for key, value in (("sipEnabled", False), ("sshProbeScreenRecordingAllowed", True)):
+                wrong = copy.deepcopy(native)
+                wrong["runtime"]["securityBoots"][1][key] = value
+                self.assertFalse(qualifies(wrong))
+
         slim = copy.deepcopy(record)
         slim["target"] = {"version": "27.3", "build": "26C62"}
         slim["parentReference"] = "ghcr.io/minimillionaire/macos-golden-gate-base@sha256:" + "8" * 64

@@ -11,7 +11,8 @@ MOZILLA_PEM_SHA256 = "6a0af4e5c9aeccc396500856e5cd1dcfa23f098c6cf8c76985b9d61ece
 
 
 def expected_root_set(target):
-    if target == {"product_version": "27.3", "product_build": "26C62"}:
+    if target in ({"product_version": "27.3", "product_build": "26C62"},
+                  {"product_version": "27.4", "product_build": "26D5036g"}):
         return "b957f2327239b379b3c3098d2c9c2d9b5df4f284e0305fe9bb6b95fd97072469"
     return ROOT_SET_SHA256
 

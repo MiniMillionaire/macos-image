@@ -74,6 +74,33 @@ check_sip 27.3 26C62 base slim disabled disabled
 check_sip 27.3 26C62 xcode slim '' disabled
 check_sip 27.3 26C62 xcode full '' enabled
 check_sip 27.3 26C62 base standard '' enabled
+check_sip 27.4 26D5036g base standard '' enabled
+check_sip 27.4 26D5036g vanilla standard '' enabled
 check_sip 26.6.1 25G76 xcode slim '' enabled
 check_sip 27.2.1 26B131 base standard '' disabled
 printf 'PASS: guest SIP matches the protected image flavor and historical policy.\n'
+
+if [[ $EUID != 0 ]]; then
+  export PRIVACY_ARGUMENTS="$fixture/privacy-arguments" PRIVACY_WRAPPER="$fixture/bin/privacy-root"
+  cat > "$PRIVACY_WRAPPER" <<'SCRIPT'
+#!/bin/bash
+printf '%s\n' "$@" > "$PRIVACY_ARGUMENTS"
+exit "${PRIVACY_STATUS:-0}"
+SCRIPT
+  cat > "$fixture/bin/sudo" <<'SCRIPT'
+#!/bin/bash
+[[ $1 == -n ]] || exit 99
+shift
+exec "$PRIVACY_WRAPPER" "$@"
+SCRIPT
+  chmod +x "$PRIVACY_WRAPPER" "$fixture/bin/sudo"
+  printf '%s\n' /usr/bin/python3 "$root/ci/acceptance/stock-privacy.py" '/task path/disk.img' > "$fixture/expected-privacy-arguments"
+  MISO_ROOT_COMMAND="$PRIVACY_WRAPPER" /bin/bash "$root/ci/acceptance/inspect-privacy.sh" '/task path/disk.img'
+  cmp "$PRIVACY_ARGUMENTS" "$fixture/expected-privacy-arguments"
+  MISO_ROOT_COMMAND= /bin/bash "$root/ci/acceptance/inspect-privacy.sh" '/task path/disk.img'
+  cmp "$PRIVACY_ARGUMENTS" "$fixture/expected-privacy-arguments"
+  status=0
+  PRIVACY_STATUS=17 MISO_ROOT_COMMAND="$PRIVACY_WRAPPER" /bin/bash "$root/ci/acceptance/inspect-privacy.sh" '/task path/disk.img' || status=$?
+  [[ $status == 17 ]]
+fi
+printf 'PASS: stopped privacy inspection uses the authorized root wrapper or noninteractive sudo and propagates failure.\n'

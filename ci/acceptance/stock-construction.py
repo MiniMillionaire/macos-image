@@ -9,7 +9,7 @@ from pathlib import Path
 import stock_ca
 
 PROFILE = "stock-protections-no-screen-recording"
-BUILDS = {"26.6": "25G72", "26.6.1": "25G76", "27.3": "26C62"}
+BUILDS = {"26.6": "25G72", "26.6.1": "25G76", "27.3": "26C62", "27.4": "26D5036g"}
 
 
 def require(condition, message):
@@ -82,12 +82,13 @@ def validate(directory, profile, variant):
     require(BUILDS.get(target["version"]) == target["build"] and profile["baseSecurityProfile"] == PROFILE,
             "Unsupported stock target")
     publication = read(directory / "publication.json")
-    native = target == {"version": "27.3", "build": "26C62"}
+    native = target["version"] in ("27.3", "27.4")
     started = not (native and variant == "base")
     require(publication["target"] == target and publication["variant"] == variant and
             publication["baseSecurityProfile"] == PROFILE and publication["vmStarted"] is started and
             publication["runtimeVerified"] is False, "Unexpected stock candidate")
-    config = Path(__file__).resolve().parents[2] / "config/miso" / target["version"]
+    profile_name = "27.4-beta1" if target["version"] == "27.4" else target["version"]
+    config = Path(__file__).resolve().parents[2] / "config/miso" / profile_name
     if variant == "xcode":
         parent = publication["parentReference"]
         require(re.fullmatch(re.escape(profile["repository"] + "-base@sha256:") + "[a-f0-9]{64}", parent),

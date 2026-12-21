@@ -65,7 +65,7 @@ else
 fi
 [[ $(stat -f %i "$TART_HOME/vms/source/disk.img") != "$(stat -f %i "$TART_HOME/vms/$vm/disk.img")" ]] || exit 1
 if [[ "$security" != legacy ]]; then
-  /usr/bin/python3 "$root/ci/acceptance/stock-privacy.py" "$TART_HOME/vms/$vm/disk.img" > "$log/stock-privacy.json"
+  /bin/bash "$root/ci/acceptance/inspect-privacy.sh" "$TART_HOME/vms/$vm/disk.img" > "$log/stock-privacy.json"
 fi
 vm_pid=
 watchdog_pid=
@@ -220,7 +220,7 @@ for ((boot=1; boot<=boot_cycles; boot++)); do
       [[ "$initial_boot_events" == 1 ]] || exit 1
     fi
     if [[ "$security" != legacy ]]; then
-      config="$root/config/miso/$expected_version"
+      config="${profile%/*}"
       brew_version=$(jq -er '.homebrewVersion | select(test("^[0-9]+([.][0-9]+){2}$"))' "$config/base.json")
       brew_commit=$(jq -er --arg build "$expected_build" 'select(.target.build == $build) |
         .homebrewCommit | select(test("^[a-f0-9]{40}$"))' "$config/profile.json")

@@ -84,17 +84,19 @@ class CertificateInputs(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "profile"):
             ca.check_accepted(record, ROOT / "config/miso/26.6.1")
 
-    def test_final_rejects_tahoe_roots_even_with_final_profile_hashes(self):
-        config = ROOT / "config/miso/27.3"
-        pins = ca.profile_pins(config)
-        target = {"product_version": "27.3", "product_build": "26C62"}
-        boot = {"classificationSHA256": pins["profileClassificationSHA256"],
-                "fingerprintsSHA256": ca.trust.expected_root_set(target)}
-        record = {"certificateTrust": pins, "runtime": {"certificateBoots": [dict(boot), dict(boot)]}}
-        ca.check_accepted(record, config)
-        record["runtime"]["certificateBoots"][1]["fingerprintsSHA256"] = ca.trust.ROOT_SET_SHA256
-        with self.assertRaisesRegex(ValueError, "Cold-boot"):
-            ca.check_accepted(record, config)
+    def test_golden_gate_rejects_tahoe_roots_even_with_matching_profile_hashes(self):
+        for version in ("27.3", "27.4-beta1"):
+            with self.subTest(version=version):
+                config = ROOT / "config/miso" / version
+                pins = ca.profile_pins(config)
+                target = ca.load(config / "trust-classification.json")["target"]
+                boot = {"classificationSHA256": pins["profileClassificationSHA256"],
+                        "fingerprintsSHA256": ca.trust.expected_root_set(target)}
+                record = {"certificateTrust": pins, "runtime": {"certificateBoots": [dict(boot), dict(boot)]}}
+                ca.check_accepted(record, config)
+                record["runtime"]["certificateBoots"][1]["fingerprintsSHA256"] = ca.trust.ROOT_SET_SHA256
+                with self.assertRaisesRegex(ValueError, "Cold-boot"):
+                    ca.check_accepted(record, config)
 
     def test_evidence_must_be_a_regular_file(self):
         with tempfile.TemporaryDirectory() as tmp:
