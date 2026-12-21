@@ -9,7 +9,7 @@ spotlight_build=${5:-}
 grow=${6:-false}
 [[ "$grow" == true || "$grow" == false ]] || exit 1
 if [[ -n "$spotlight_build" ]]; then
-  [[ "$spotlight_build" =~ ^[0-9]{2}[A-Z][0-9]+$ ]] || exit 1
+  [[ "$spotlight_build" =~ ^[0-9]{2}[A-Z][0-9]+[a-z]?$ ]] || exit 1
   jq -e '.profile.preset == "slim" and .profile.system.settings.spotlightIndexing == false' "$configuration" >/dev/null
 fi
 [[ "$source" == /* && "$work" == /* && ! -e "$work" && ! -L "$source" ]] || exit 1

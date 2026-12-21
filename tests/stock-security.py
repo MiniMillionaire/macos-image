@@ -67,6 +67,21 @@ class PairedRecoveryTests(unittest.TestCase):
 
 
 class SpotlightTests(unittest.TestCase):
+    def test_beta_build_requires_the_exact_expected_identity(self):
+        session = str(uuid.uuid4())
+        for expected in ("26D5036g", "26C62"):
+            with patch.object(spotlight_probe.subprocess, "check_output", side_effect=["26D5036g", session]), \
+                    patch.dict(spotlight_probe.os.environ, {"SPOTLIGHT_MODE": "verify", "EXPECTED_BUILD": expected}), \
+                    patch.object(spotlight_probe, "check_volume", return_value={}) as inspect, patch("builtins.print") as emit:
+                if expected == "26D5036g":
+                    spotlight_probe.main()
+                    self.assertEqual(inspect.call_count, 3)
+                    self.assertEqual(json.loads(emit.call_args.args[0])["build"], expected)
+                else:
+                    with self.assertRaises(ValueError):
+                        spotlight_probe.main()
+                    inspect.assert_not_called()
+
     def test_requires_explicit_disabled_state_for_the_requested_mount(self):
         path = "/System/Volumes/Data"
         self.assertTrue(spotlight_probe.indexing_disabled(path, path + ":\n\tIndexing disabled.\n"))
@@ -292,6 +307,13 @@ class StockPolicyTest(unittest.TestCase):
             wrong = copy.deepcopy(slim)
             wrong["runtime"]["servicePolicyBoots"][1][key] = value
             self.assertFalse(qualifies(wrong, "xcode"))
+        beta = copy.deepcopy(slim)
+        beta["target"] = {"version": "27.4", "build": "26D5036g"}
+        for item in [beta["spotlightConstruction"], *beta["runtime"]["spotlightBoots"]]:
+            item["build"] = "26D5036g"
+        self.assertTrue(qualifies(beta, "xcode"))
+        beta["runtime"]["securityBoots"][1]["authenticatedRootEnabled"] = False
+        self.assertFalse(qualifies(beta, "xcode"))
         slim["xcodeFlavor"] = "full"
         self.assertFalse(qualifies(slim, "xcode"))
 

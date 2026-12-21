@@ -48,7 +48,7 @@ def main():
     if mode == "skip":
         return
     build = subprocess.check_output(["/usr/bin/sw_vers", "-buildVersion"], text=True).strip()
-    if mode not in ("disable", "verify") or build not in ("25G72", "25G76", "26C62") or build != os.environ["EXPECTED_BUILD"]:
+    if mode not in ("disable", "verify") or build not in ("25G72", "25G76", "26C62", "26D5036g") or build != os.environ["EXPECTED_BUILD"]:
         raise ValueError("Unexpected Spotlight operation or macOS build")
     session = subprocess.check_output(["/usr/sbin/sysctl", "-n", "kern.bootsessionuuid"], text=True).strip()
     volumes = [check_volume(path, mode == "disable") for path in VOLUMES]
