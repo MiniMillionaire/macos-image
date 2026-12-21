@@ -40,16 +40,22 @@ case "$variant" in
 esac
 tag=$(jq -er .tag "$receipt")
 if [[ -n "$prerelease_alias" ]]; then
-  [[ $(jq -r .acceptance.prerelease "$receipt") == true &&
-    ( "$variant" == vanilla || "$variant" == base ) ]] || fail 'Prerelease aliases require a Vanilla or Base prerelease.'
+  [[ $(jq -r .acceptance.prerelease "$receipt") == true ]] || fail 'Prerelease aliases require a prerelease image.'
+  system_tag=$tag
+  xcode_suffix=
+  if [[ "$variant" == xcode || "$variant" == xcode-slim ]]; then
+    xcode_suffix="-xcode$xcode"
+    [[ "$tag" == *"$xcode_suffix" ]] || fail 'Prerelease tag does not match the accepted Xcode version.'
+    system_tag=${tag%"$xcode_suffix"}
+  fi
   version=$(jq -er .acceptance.target.version "$receipt")
-  suffix=${tag#"$version"-}
+  suffix=${system_tag#"$version"-}
   [[ "$suffix" =~ ^(beta|rc)[1-9][0-9]*$ ]] || fail 'Prerelease aliases require a numbered beta or RC tag.'
   [[ "$prerelease_alias" == "$version-${BASH_REMATCH[1]}" ]] || fail 'Prerelease alias does not match the published tag.'
-  jq -e --arg tag "$tag" '.publication == {tag:$tag,prerelease:true}' "$profile" >/dev/null ||
+  jq -e --arg tag "$system_tag" '.publication == {tag:$tag,prerelease:true}' "$profile" >/dev/null ||
     fail 'Prerelease publication does not match the configured tag.'
   expected_tag=$tag
-  aliases=("$prerelease_alias")
+  aliases=("$prerelease_alias$xcode_suffix")
 fi
 if [[ "$tag" != "$expected_tag" ]]; then
   printf 'Skipping stable aliases for a custom image tag.\n'

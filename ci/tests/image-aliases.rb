@@ -89,7 +89,7 @@ class ImageAliasesTest < Minitest::Test
     profile = {target: target, repository: 'ghcr.io/minimillionaire/macos-fixture'}
     if @prerelease_alias
       profile.merge!(prereleaseAlias: @prerelease_alias,
-        publication: {tag: tag, prerelease: @acceptance['prerelease']})
+        publication: {tag: @profile_tag || tag, prerelease: @acceptance['prerelease']})
     end
     File.write(File.join(@root, 'config/miso/test/profile.json'), JSON.generate(profile))
   end
@@ -193,6 +193,41 @@ class ImageAliasesTest < Minitest::Test
     refute success
     assert_empty @state['retags']
     assert_equal existing, @state['tags']['26.7.3-beta']
+  end
+
+  def test_xcode_prerelease_alias_preserves_stable_tags_for_both_flavors
+    %w[xcode xcode-slim].each do |variant|
+      prepare_prerelease_alias
+      @acceptance['variant'] = variant
+      @acceptance['xcodeConfiguration'] = {'version' => '27.2'}
+      @profile_tag = @custom_tag
+      @custom_tag += '-xcode27.2'
+      stable = manifest('26.7.2', '27.2')
+      @state['tags'] = {'latest' => stable, '27.2' => stable}
+      @state['retags'] = []
+      success, output = publish
+      assert success, output
+      assert_equal ['26.7.3-beta-xcode27.2'], @state['retags']
+      assert_equal stable, @state['tags']['latest']
+      assert_equal stable, @state['tags']['27.2']
+      @state['retags'] = []
+      success, output = publish
+      assert success, output
+      assert_empty @state['retags']
+    end
+  end
+
+  def test_xcode_prerelease_alias_rejects_another_compiler_or_system_tag
+    prepare_prerelease_alias
+    @acceptance['variant'] = 'xcode-slim'
+    @acceptance['xcodeConfiguration'] = {'version' => '27.2'}
+    @profile_tag = @custom_tag
+    %w[26.7.3-beta1-xcode27.3 26.7.3-beta2-xcode27.2].each do |tag|
+      @custom_tag = tag
+      success, = publish
+      refute success
+      assert_empty @state['retags']
+    end
   end
 
   def test_prerelease_alias_rejects_stable_cross_version_and_cross_channel_names
