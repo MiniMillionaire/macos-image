@@ -8,7 +8,7 @@ shopt -s nullglob
 existing=(/Applications/Install\ macOS\ *.app)
 (( ${#existing[@]} == 0 ))
 if ! sudo -n /usr/sbin/softwareupdate --fetch-full-installer --full-installer-version "$EXPECTED_VERSION"; then
-  installer_cache=/private/tmp/macos-image-recovery-installer
+  installer_cache="$HOME/Library/Caches/macos-image-recovery-installer"
   /usr/bin/python3 /tmp/macos-image-fetch-recovery-installer.py \
     "$EXPECTED_VERSION" "$EXPECTED_BUILD" "$installer_cache"
   sudo -n /usr/sbin/installer -pkg "$installer_cache/InstallAssistant.pkg" -target /
