@@ -30,6 +30,10 @@ on:
       - ci/acceptance/helpers/stock-protections.sh
       - tests/final-base-acceptance.py
       - tests/stock-security.py
+      - tests/recovery-installer.py
+      - scripts/guest/fetch-recovery-installer.py
+      - scripts/guest/repair-slim-recovery.sh
+      - templates/repair-slim-recovery.pkr.hcl
       - ci/acceptance/helpers/guest.sh
       - ci/acceptance/helpers/bootstrap-runtime.sh
       - ci/acceptance/helpers/vnc-smoke.c
@@ -134,6 +138,7 @@ jobs:
       - run: /bin/bash tests/bootstrap-runtime.sh
       - run: /bin/bash tests/acceptance-no-screen-capture.sh
       - run: python3 tests/stock-security.py
+      - run: python3 tests/recovery-installer.py
       - run: python3 tests/vnc-probe.py
       - run: python3 tests/stock-ca.py
       - run: python3 tests/final-base-acceptance.py

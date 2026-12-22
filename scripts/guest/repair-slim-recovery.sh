@@ -7,7 +7,14 @@ test ! -e "$HOME/.macos-image-repair-boot"
 shopt -s nullglob
 existing=(/Applications/Install\ macOS\ *.app)
 (( ${#existing[@]} == 0 ))
-sudo -n /usr/sbin/softwareupdate --fetch-full-installer --full-installer-version "$EXPECTED_VERSION"
+if ! sudo -n /usr/sbin/softwareupdate --fetch-full-installer --full-installer-version "$EXPECTED_VERSION"; then
+  installer_cache=/private/tmp/macos-image-recovery-installer
+  /usr/bin/python3 /tmp/macos-image-fetch-recovery-installer.py \
+    "$EXPECTED_VERSION" "$EXPECTED_BUILD" "$installer_cache"
+  sudo -n /usr/sbin/installer -pkg "$installer_cache/InstallAssistant.pkg" -target /
+  cp "$installer_cache/receipt.json" "$HOME/.macos-image-recovery-installer.json"
+  rm "$installer_cache/InstallAssistant.pkg"
+fi
 installers=(/Applications/Install\ macOS\ *.app)
 (( ${#installers[@]} == 1 ))
 app=${installers[0]}

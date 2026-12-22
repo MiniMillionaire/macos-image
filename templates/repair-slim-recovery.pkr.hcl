@@ -38,6 +38,11 @@ source "tart-cli" "repair" {
 build {
   sources = ["source.tart-cli.repair"]
 
+  provisioner "file" {
+    source      = "${path.root}/../scripts/guest/fetch-recovery-installer.py"
+    destination = "/tmp/macos-image-fetch-recovery-installer.py"
+  }
+
   provisioner "shell" {
     timeout           = "90m"
     expect_disconnect = true
@@ -62,6 +67,8 @@ build {
       "test \"$(sysctl -n kern.bootsessionuuid)\" != \"$(cat \"$HOME/.macos-image-repair-boot\")\"",
       "rm \"$HOME/.macos-image-repair-boot\"",
       "rm -f /tmp/macos-image-repair-slim-recovery.sh",
+      "rm -f /tmp/macos-image-fetch-recovery-installer.py",
+      "if test -f \"$HOME/.macos-image-recovery-installer.json\"; then cat \"$HOME/.macos-image-recovery-installer.json\"; rm \"$HOME/.macos-image-recovery-installer.json\"; fi",
     ]
   }
 }
