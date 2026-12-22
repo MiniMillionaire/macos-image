@@ -107,6 +107,9 @@ on:
       - tests/accepted-candidate-promotion.sh
       - tests/local-acceptance-record.sh
       - tests/offline-publication.sh
+      - ci/publish-image-aliases.sh
+      - ci/image-alias-order.jq
+      - tests/image-aliases.py
       - tests/offline-parent-cache.sh
       - tests/offline-release-continuation.sh
       - tests/release-image.sh
@@ -147,6 +150,7 @@ jobs:
       - run: /bin/bash tests/accepted-candidate-promotion.sh
       - run: /bin/bash tests/local-acceptance-record.sh
       - run: /bin/bash tests/offline-publication.sh
+      - run: python3 tests/image-aliases.py
       - run: /bin/bash tests/offline-parent-cache.sh
       - run: python3 tests/published-parent.py
       - run: /bin/bash tests/offline-release-continuation.sh

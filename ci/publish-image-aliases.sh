@@ -127,7 +127,18 @@ if [[ ${1:-} != --check ]]; then
     printf '%s' "$MISO_REGISTRY_PASSWORD" | oras tag "$reference" "$alias" \
       --username "$MISO_REGISTRY_USERNAME" --password-stdin --registry-config "$temporary/anonymous.json" \
       > "$temporary/tag.log"
-    [[ $(fetch_manifest "$alias") == 200 && $(manifest_digest) == "${reference##*@}" ]] || fail 'Published alias does not match the accepted digest.'
+    for attempt in {1..7}; do
+      status=$(fetch_manifest "$alias")
+      observed=
+      if [[ "$status" == 200 ]]; then
+        observed=$(manifest_digest)
+        [[ "$observed" != "${reference##*@}" ]] || break
+      fi
+      [[ "$status" == 404 || ( "$status" == 200 && "$observed" == "$previous" ) ]] ||
+        fail 'Published alias does not match the accepted digest.'
+      (( attempt < 7 )) || fail 'Published alias does not match the accepted digest.'
+      sleep 5
+    done
     printf 'Verified %s:%s at %s\n' "$repository" "$alias" "${reference##*@}"
   done < <(jq -r '.[] | select(.decision == "update") | [.tag, .previousDigest] | @tsv' "$temporary/results.json")
   cp "$temporary/results.json" "$directory/aliases.json.next"
