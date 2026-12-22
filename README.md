@@ -15,6 +15,10 @@ Select `macos_version` (currently `27.0.1`) and `image_type`:
 **Vanilla → Base → Xcode**, on the same runner. Set `parent_run_id` to reuse a previous
 Vanilla run for Base, or a Base run for Xcode. Parent artifacts expire after 30 days.
 
+For an additional IPSW build, generate its YAML with `miso ipsw profile restore.ipsw`
+and save it as `config/miso/<macos_version>/restore.profile.yaml`. The candidate
+workflow loads this file before each construction command.
+
 Vanilla and Base use official Apple silicon GitHub runners. Xcode uses the existing
 M5 runner; set `xcode_version` to a configuration name such as `27.1-rc` and provide
 `XCODE_BASE_URL` as a repository secret. The runner needs administrator access

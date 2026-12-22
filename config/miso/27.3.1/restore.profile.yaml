@@ -1,0 +1,20 @@
+schemaVersion: 1
+restore:
+  release:
+    version: 27.3.1
+    build: 26C91
+  family: goldenGate
+  ipswSHA256: 92b0957141a4685d6beed7c9b8c58b2384ca18c28c3bac627b0aa9e0c45845e8
+  commandLineTools:
+    product: 082-83364
+    version: 27.0.0.0.1788430756
+    sdk: MacOSX27.0.sdk
+session:
+  loginSHA256: bb3acd7d8a581a26b5ca0f0a9d9fa5ca54083f2bfa63cad49cdf4d0b9a9f774e
+  tccdSHA256: 35b82170a4d00715ae0489d8e4dcf27052d42fef484189e4839e55cf97314561
+  schemaSHA256: 774124470f844eebbf985545941fcf1e055a70a032a948557ee586195a65be38
+  schemaVersion: 37
+  versionNumber: 453181696
+  buildNumber: 54659936
+captureReminderSHA256: 08afd711948cadadbb10937c247d5834f02b804dd27adfc95daad61583298ed7
+keepSiriControlIntents: true

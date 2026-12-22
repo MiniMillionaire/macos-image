@@ -1,5 +1,14 @@
 #!/bin/bash
 
+configure_miso() {
+  miso_command=("$1")
+  local profile="$2/restore.profile.yaml"
+  if [[ -e "$profile" || -L "$profile" ]]; then
+    [[ -f "$profile" && ! -L "$profile" ]] || return 1
+    miso_command+=(--profile "$profile")
+  fi
+}
+
 offline_publication() {
   jq -ce '
     if (.target.version | type == "string" and test("^[1-9][0-9]*[.](0|[1-9][0-9]*)([.](0|[1-9][0-9]*))?$")) and
@@ -51,7 +60,8 @@ xcode_defaults() {
 
 base_security_profile() {
   jq -er 'if (.target == {version:"26.6",build:"25G72"} or .target == {version:"26.6.1",build:"25G76"} or
-    .target == {version:"27.3",build:"26C62"} or .target == {version:"27.4",build:"26D5036g"})
+    .target == {version:"27.3",build:"26C62"} or .target == {version:"27.3.1",build:"26C91"} or
+    .target == {version:"27.4",build:"26D5036g"})
     then .baseSecurityProfile | select(. == "stock-protections-no-screen-recording")
     elif .baseSecurityProfile != null then error("Unsupported Base security profile")
     else "legacy" end' "$1"

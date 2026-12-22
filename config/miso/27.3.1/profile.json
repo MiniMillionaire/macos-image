@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "target": {
+    "version": "27.3.1",
+    "build": "26C91"
+  },
+  "ipsw": "https://updates.cdn-apple.com/2026FallFCS/b4fd2908-58c9-4027-b19b-0a631089ba22/UniversalMac_27.3.1_26C91_Restore.ipsw",
+  "ipswBytes": 25731481818,
+  "ipswSHA256": "92b0957141a4685d6beed7c9b8c58b2384ca18c28c3bac627b0aa9e0c45845e8",
+  "diskBytes": 68719476736,
+  "repository": "ghcr.io/minimillionaire/macos-golden-gate",
+  "baseSecurityProfile": "stock-protections-no-screen-recording",
+  "xcodeSlimGuestSIP": "disabled",
+  "nativeBase": "ghcr.io/minimillionaire/macos-golden-gate-base:27.3.1",
+  "homebrewCommit": "013bf00d550d9645bbbb3bc62071157d5069ec9f"
+}

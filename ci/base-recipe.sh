@@ -2,7 +2,7 @@
 
 policy() {
   if [[ $(jq -r '.inspectBasePolicy // false' "$profile") != true ]]; then return; fi
-  privileged "$miso" base prepare-policy --source "$work/vanilla" \
+  privileged "${miso_command[@]}" base prepare-policy --source "$work/vanilla" \
     --security "$config/security.json" --settings "$config/settings.json" \
     --output "$work/target-policy" | tee "$evidence/policy.json" >/dev/null
   mkdir -p "$evidence/policy"

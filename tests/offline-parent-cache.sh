@@ -111,6 +111,7 @@ printf '{}\n'
 MOCK
 chmod +x "$fixture/miso"
 miso="$fixture/miso"
+configure_miso "$miso" "$config"
 new_job() {
   mkdir -p "$work" "$evidence" "$images"
   if [[ -d "$work/native-xcode" ]]; then rm -r "$work/native-xcode"; fi

@@ -15,6 +15,7 @@ xcode="$evidence/xcode-$XCODE_VERSION.json"
 requirements="$evidence/xcode-$XCODE_VERSION-inputs.json"
 inputs="$work/xcode-inputs"
 miso="$work/bin/miso"
+configure_miso "$miso" "$config"
 target_version=$(jq -er .target.version "$config/profile.json")
 target_build=$(jq -er .target.build "$config/profile.json")
 username=$(jq -er .username "$config/image.json")
@@ -38,32 +39,32 @@ prepare() {
   if [[ -n ${XCODE_TOOLS:-} ]]; then
     local selected
     for selected in ${XCODE_TOOLS//,/ }; do
-      "$miso" xcode "prepare-$selected" --target-version "$target_version" --target-build "$target_build" \
+      "${miso_command[@]}" xcode "prepare-$selected" --target-version "$target_version" --target-build "$target_build" \
         --output "$inputs/$selected" > "$evidence/prepare-$selected.json"
     done
     return
   fi
-  "$miso" xcode prepare-archive --target-version "$target_version" --target-build "$target_build" \
+  "${miso_command[@]}" xcode prepare-archive --target-version "$target_version" --target-build "$target_build" \
     --config "$xcode" --output "$inputs/archive" > "$evidence/archive.json"
   local formula arguments=()
   while IFS= read -r formula; do arguments+=(--formula "$formula"); done < <(jq -er '.formulae[]' "$requirements")
-  "$miso" base resolve --target-version "$target_version" --target-build "$target_build" \
+  "${miso_command[@]}" base resolve --target-version "$target_version" --target-build "$target_build" \
     --xcode-config "$xcode" "${arguments[@]}" --output "$inputs/resolution" > "$evidence/bottle-resolution.json"
   local core_revision
   core_revision=$(jq -er '[.formulae[].sourceURL | split("/")[5]] | unique |
     if length == 1 then .[0] else error("Formula sources use different core revisions") end' \
     "$evidence/bottle-resolution.json")
-  "$miso" base bootstrap resolve --target-version "$target_version" --target-build "$target_build" \
+  "${miso_command[@]}" base bootstrap resolve --target-version "$target_version" --target-build "$target_build" \
     --core-revision "$core_revision" --sources "$root/config/miso/homebrew-sources.json" \
     --output "$inputs/homebrew" > "$evidence/prepare-homebrew.json"
-  "$miso" base bottles download --resolution "$inputs/resolution" --output "$inputs/bottles" > "$evidence/bottles.json"
+  "${miso_command[@]}" base bottles download --resolution "$inputs/resolution" --output "$inputs/bottles" > "$evidence/bottles.json"
   local versions="$RUNNER_TEMP/offline-evidence/base/software-preparation.json"
-  "$miso" xcode prepare-gems --ruby-version "$(jq -er .versions.ruby "$versions")" \
+  "${miso_command[@]}" xcode prepare-gems --ruby-version "$(jq -er .versions.ruby "$versions")" \
     --rubygems-version "$(jq -er .versions.rubygems "$versions")" \
     --bundler-version "$(jq -er .versions.bundler "$versions")" --output "$inputs/gems" > "$evidence/gems.json"
   local tool
   for tool in casks simulator-tools tuist android flutter; do
-    "$miso" xcode "prepare-$tool" --target-version "$target_version" --target-build "$target_build" \
+    "${miso_command[@]}" xcode "prepare-$tool" --target-version "$target_version" --target-build "$target_build" \
       --output "$inputs/$tool" > "$evidence/prepare-$tool.json"
   done
 }
@@ -77,7 +78,7 @@ install_stage() {
   local name=$1 layout=$2
   shift 2
   printf 'Installing Xcode stage: %s\n' "$name"
-  privileged "$miso" xcode "$@" --source "$previous" --output "$work/xcode/$name" \
+  privileged "${miso_command[@]}" xcode "$@" --source "$previous" --output "$work/xcode/$name" \
     | tee "$evidence/install-$name.json" >/dev/null
   local next="$work/xcode/$name/$layout"
   privileged jq -e '.construction_vm_started == false and .runtime_verified == false' "$next/manifest.json" >/dev/null
@@ -121,14 +122,14 @@ build() {
     rm -r "${inputs:?}/$tool"
   done
   if jq -e '.components | index("MetalToolchain") != null' "$xcode" >/dev/null; then
-    privileged "$miso" xcode prepare-metal --config "$xcode" --output "$inputs/metal" \
+    privileged "${miso_command[@]}" xcode prepare-metal --config "$xcode" --output "$inputs/metal" \
       | tee "$evidence/prepare-metal.json" >/dev/null
     install_stage metal image/bundle install-metal --prepared "$inputs/metal" --config "$xcode" --username "$username"
     privileged rm -r "$inputs/metal"
   fi
   while IFS=$'\t' read -r platform version runtime_build; do
     runtime_name="runtime-$platform-$runtime_build"
-    privileged "$miso" xcode prepare-runtime --platform "$platform" --runtime-version "$version" \
+    privileged "${miso_command[@]}" xcode prepare-runtime --platform "$platform" --runtime-version "$version" \
       --runtime-build "$runtime_build" --config "$xcode" --output "$inputs/$runtime_name" \
       | tee "$evidence/prepare-$runtime_name.json" >/dev/null
     install_stage "$runtime_name" image/bundle install-runtime --prepared "$inputs/$runtime_name" --config "$xcode"

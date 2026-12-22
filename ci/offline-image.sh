@@ -39,6 +39,7 @@ mkdir -p "$evidence"
 export PATH="$work/bin:$PATH"
 images="$work/images"
 miso="$work/bin/miso"
+configure_miso "$miso" "$config"
 parent_cache_root="$IMAGE_CACHE_ROOT/offline-parents"
 legacy_parent_cache="$IMAGE_CACHE_ROOT/offline-parent"
 stage=${1:?Missing operation}
@@ -107,10 +108,13 @@ prepare() {
     > "$evidence/host.txt"
   install -m 755 "$installed_miso" "$miso"
   codesign --verify --strict "$miso"
-  "$miso" bundle import-tart --help >/dev/null
-  "$miso" bundle push --help >/dev/null
-  "$miso" bundle pull --help >/dev/null
-  printf 'version=%s\nsource=%s\n' "$("$miso" --version)" "$MISO_VERSION" > "$evidence/miso-build.txt"
+  if [[ -d "${installed_miso%/*}/miso_MisoCore.bundle" ]]; then
+    cp -R "${installed_miso%/*}/miso_MisoCore.bundle" "$work/bin/"
+  fi
+  "${miso_command[@]}" bundle import-tart --help >/dev/null
+  "${miso_command[@]}" bundle push --help >/dev/null
+  "${miso_command[@]}" bundle pull --help >/dev/null
+  printf 'version=%s\nsource=%s\n' "$("${miso_command[@]}" --version)" "$MISO_VERSION" > "$evidence/miso-build.txt"
   cp "$(command -v gh)" "$work/bin/gh"
   otool -L "$work/bin/gh" > "$evidence/tool-libraries.txt"
   if [[ $BUILD_RUNNER_ENVIRONMENT == github-hosted ]] && grep -q '/opt/homebrew/' "$evidence/tool-libraries.txt"; then
@@ -124,7 +128,7 @@ prepare() {
     codesign --verify --deep --strict "$work/bin/tart.app"
     ln -s tart.app/Contents/MacOS/tart "$work/bin/tart"
   fi
-  "$miso" --version > "$evidence/tools.txt"
+  "${miso_command[@]}" --version > "$evidence/tools.txt"
   df -k "${work%/*}" > "$evidence/space-before-cleanup.txt"
   if [[ $BUILD_RUNNER_ENVIRONMENT == github-hosted ]]; then
     xcrun simctl runtime delete all || true
@@ -149,7 +153,7 @@ prepare() {
   [[ $(df -k "$work" | awk 'NR==2 {print $4}') -ge "$required_kib" ]] || {
     printf 'Insufficient image workspace space (need %s KiB).\n' "$required_kib" >&2; return 1
   }
-  "$miso" config check "$config/image.json" > "$evidence/config-check.json"
+  "${miso_command[@]}" config check "$config/image.json" > "$evidence/config-check.json"
   if [[ "$TARGET_VARIANT" != vanilla ]]; then
     for name in security settings; do
       jq -e --argjson target "$target" '.target == $target' "$config/$name.json" >/dev/null
@@ -183,7 +187,7 @@ restore() {
   if [[ "$TARGET_VARIANT" == xcode ]]; then
     disk_bytes=$(jq -er .diskBytes "$config/xcode-$XCODE_VERSION-inputs.json")
   fi
-  privileged "$miso" restore \
+  privileged "${miso_command[@]}" restore \
     "$ipsw" \
     --packages "$work/packages" --config "$config/image.json" \
     --disk-bytes "$disk_bytes" --output "$work/restore" | tee "$evidence/restore.json" >/dev/null
@@ -203,7 +207,7 @@ restore() {
 }
 
 software() {
-  "$miso" base prepare --target-version "$os_version" --target-build "$os_build" \
+  "${miso_command[@]}" base prepare --target-version "$os_version" --target-build "$os_build" \
     --config "$config/base.json" --sources "$root/config/miso/homebrew-sources.json" \
     --jobs 2 --output "$work/software" "$@" > "$evidence/software.json"
   cp "$work/software/preparation.json" "$evidence/software-preparation.json"
@@ -280,7 +284,7 @@ import_parent() {
   if [[ ${XCODE_TOOLS:-} == components ]]; then
     unset MISO_REGISTRY_USERNAME MISO_REGISTRY_PASSWORD
     if ! take_acceptance_source "$reference"; then
-      "$miso" bundle pull "$reference" --output "$work/parent-download" \
+      "${miso_command[@]}" bundle pull "$reference" --output "$work/parent-download" \
         --concurrency "${MISO_TRANSFER_CONCURRENCY:-4}" > "$evidence/parent-download.json"
     fi
     mv "$work/parent-download/vm" "$work/xcode-parent-vm"
@@ -308,7 +312,7 @@ import_parent() {
   else
     unset MISO_REGISTRY_USERNAME MISO_REGISTRY_PASSWORD
     if ! take_acceptance_source "$reference"; then
-      "$miso" bundle pull "$reference" --output "$work/parent-download" \
+      "${miso_command[@]}" bundle pull "$reference" --output "$work/parent-download" \
         --concurrency "${MISO_TRANSFER_CONCURRENCY:-4}" > "$evidence/parent-download.json"
     fi
     source_bytes=$(stat -f %z "$work/parent-download/vm/disk.img")
@@ -321,7 +325,7 @@ import_parent() {
     fi
     local import_options=(--manifest "$manifest" --output "$work/parent-import")
     if (( source_bytes < required_bytes )); then import_options+=(--disk-bytes "$required_bytes"); fi
-    privileged "$miso" bundle import-tart "$work/parent-download/vm" \
+    privileged "${miso_command[@]}" bundle import-tart "$work/parent-download/vm" \
       "${import_options[@]}" | tee "$evidence/import.json" >/dev/null
   fi
   local parent_source
@@ -338,7 +342,7 @@ import_parent() {
         cp -R "$parent/construction/boot" "$parent/construction/policy-material" "$work/"
       fi
     elif [[ "$stage" != bootstrap-checkpoint ]]; then
-      privileged "$miso" base prepare-parent --source "$work/vanilla" \
+      privileged "${miso_command[@]}" base prepare-parent --source "$work/vanilla" \
         --output "$work/parent-boot" | tee "$evidence/parent-boot.json" >/dev/null
     fi
   elif [[ "$parent_variant" == base ]]; then
@@ -460,7 +464,7 @@ base() {
     return 1
   fi
   base_recipe
-  privileged "$miso" base build --source "$work/vanilla" --recipe "$work/recipe.json" \
+  privileged "${miso_command[@]}" base build --source "$work/vanilla" --recipe "$work/recipe.json" \
     --inputs "$work" --output "$work/base" | tee "$evidence/base.json" >/dev/null
 }
 
@@ -471,7 +475,7 @@ export_image() {
   if [[ ${XCODE_TOOLS:-} == components ]]; then
     mv "$work/xcode-parent-vm" "$images/$VARIANT"
   else
-    privileged "$miso" bundle export-tart "$source" --output "$work/export-$VARIANT" | tee "$evidence/export.json" >/dev/null
+    privileged "${miso_command[@]}" bundle export-tart "$source" --output "$work/export-$VARIANT" | tee "$evidence/export.json" >/dev/null
     privileged cp "$source/manifest.json" "$evidence/bundle-manifest.json"
     privileged chown -R "$(id -u):$(id -g)" "$work/export-$VARIANT" "$evidence"
     mv "$work/export-$VARIANT/vm" "$images/$VARIANT"
@@ -520,7 +524,7 @@ publish() {
   /bin/bash "$root/ci/shrink-image.sh" --check "$images/$VARIANT" "$evidence/disk-shrink.json"
   if [[ "$VARIANT" == xcode ]]; then tag="$tag-xcode-$XCODE_VERSION"; fi
   reference="$repository-$package_variant:$tag-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-  "$miso" bundle push "$images/$VARIANT" "$reference" \
+  "${miso_command[@]}" bundle push "$images/$VARIANT" "$reference" \
     --output "$work/upload-$VARIANT" --concurrency "${MISO_TRANSFER_CONCURRENCY:-4}" \
     --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
     --label "org.opencontainers.image.revision=$GITHUB_SHA" \
