@@ -172,6 +172,17 @@ class RecoveryInstallerTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         module.verify_signature(Path('fixture.pkg'))
 
+    def test_native_apple_software_signature_status(self):
+        signature = ('Package "InstallAssistant.pkg":\n   Status: signed Apple Software\n'
+                     '   Certificate Chain:\n    1. Software Update\n'
+                     '    2. Apple Software Update Certification Authority\n    3. Apple Root CA\n')
+        with patch.object(module.subprocess, 'check_output', return_value=signature):
+            self.assertEqual(module.verify_signature(Path('InstallAssistant.pkg')), signature)
+        for changed in (signature.replace('signed Apple Software', 'signed Apple Software (untrusted)'),
+                        signature.replace('Software Update\n', 'Developer ID Installer\n')):
+            with patch.object(module.subprocess, 'check_output', return_value=changed), self.assertRaises(ValueError):
+                module.verify_signature(Path('InstallAssistant.pkg'))
+
 
 if __name__ == '__main__':
     unittest.main()

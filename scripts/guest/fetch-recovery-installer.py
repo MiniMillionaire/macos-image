@@ -207,7 +207,7 @@ def download(package, directory):
 
 def verify_signature(package):
     signature = subprocess.check_output(['/usr/sbin/pkgutil', '--check-signature', str(package)], text=True)
-    if not re.search(r'^\s*Status: signed by a certificate trusted by (?:macOS|Mac OS X)\s*$', signature, re.M):
+    if not re.search(r'^\s*Status: (?:signed Apple Software|signed by a certificate trusted by (?:macOS|Mac OS X))\s*$', signature, re.M):
         raise ValueError('Apple installer package signature is not trusted')
     for index, name in enumerate(('Software Update', 'Apple Software Update Certification Authority', 'Apple Root CA'), 1):
         if not re.search(r'^\s*' + str(index) + r'\. ' + re.escape(name) + r'\s*$', signature, re.M):
