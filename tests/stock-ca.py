@@ -85,7 +85,7 @@ class CertificateInputs(unittest.TestCase):
             ca.check_accepted(record, ROOT / "config/miso/26.6.1")
 
     def test_golden_gate_rejects_tahoe_roots_even_with_matching_profile_hashes(self):
-        for version in ("27.3", "27.4-beta1"):
+        for version in ("27.3", "27.3.1", "27.4-beta1"):
             with self.subTest(version=version):
                 config = ROOT / "config/miso" / version
                 pins = ca.profile_pins(config)

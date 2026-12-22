@@ -98,7 +98,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: cocoa-xu/miso@468375aae60988fd7ff429ad9770290abf53f62b
+      - uses: cocoa-xu/miso@7667827912673dcfebb2d910a5c73e4f440ca929
         with:
           version: ${{ inputs.macos_version == '27.3.1' && 'source' || env.MISO_VERSION }}
           xcode-base-url: ${{ inputs.image_type == 'xcode' && secrets.XCODE_BASE_URL || '' }}

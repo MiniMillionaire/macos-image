@@ -260,7 +260,7 @@ class StockPolicyTest(unittest.TestCase):
             bad["runtime"]["spotlightBoots"][1]["bootSession"] = sessions[0]
             self.assertFalse(qualifies(bad, "xcode"))
 
-        for version, build in (("27.3", "26C62"), ("27.4", "26D5036g")):
+        for version, build in (("27.3", "26C62"), ("27.3.1", "26C91"), ("27.4", "26D5036g")):
             native = copy.deepcopy(record)
             native["target"] = {"version": version, "build": build}
             native["constructionVMStarted"] = False

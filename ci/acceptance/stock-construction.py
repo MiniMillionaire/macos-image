@@ -9,7 +9,7 @@ from pathlib import Path
 import stock_ca
 
 PROFILE = "stock-protections-no-screen-recording"
-BUILDS = {"26.6": "25G72", "26.6.1": "25G76", "27.3": "26C62", "27.4": "26D5036g"}
+BUILDS = {"26.6": "25G72", "26.6.1": "25G76", "27.3": "26C62", "27.3.1": "26C91", "27.4": "26D5036g"}
 
 
 def require(condition, message):
@@ -82,7 +82,7 @@ def validate(directory, profile, variant):
     require(BUILDS.get(target["version"]) == target["build"] and profile["baseSecurityProfile"] == PROFILE,
             "Unsupported stock target")
     publication = read(directory / "publication.json")
-    native = target["version"] in ("27.3", "27.4")
+    native = target["version"] in ("27.3", "27.3.1", "27.4")
     started = not (native and variant == "base")
     require(publication["target"] == target and publication["variant"] == variant and
             publication["baseSecurityProfile"] == PROFILE and publication["vmStarted"] is started and
