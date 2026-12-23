@@ -10,6 +10,7 @@ import uuid
 
 VOLUMES = ("/", "/System/Volumes/Data", "/System/Volumes/Preboot")
 DISABLED = ("Indexing disabled.", "Indexing and searching disabled.")
+TRANSIENT = ("unknown indexing state", "Index is already changing state")
 
 
 def volume_info(path):
@@ -26,16 +27,26 @@ def indexing_disabled(path, output):
 
 def check_volume(path, disable):
     before = volume_info(path)
-    if disable:
-        subprocess.run(["/usr/bin/sudo", "-n", "/usr/bin/mdutil", "-i", "off", path],
-                       stdout=sys.stderr, check=True, timeout=30)
     deadline = time.monotonic() + 120
+    if disable:
+        while True:
+            if volume_info(path) != before:
+                raise RuntimeError(f"Mounted volume changed at {path}")
+            result = subprocess.run(["/usr/bin/sudo", "-n", "/usr/bin/mdutil", "-i", "off", path],
+                                    capture_output=True, text=True, timeout=30)
+            output = result.stdout + result.stderr
+            sys.stderr.write(output)
+            if result.returncode == 0:
+                break
+            if time.monotonic() >= deadline or not any(s in output for s in TRANSIENT):
+                result.check_returncode()
+            time.sleep(5)
     while True:
         result = subprocess.run(["/usr/bin/mdutil", "-s", path], capture_output=True, text=True, timeout=30)
         if result.returncode == 0 and indexing_disabled(path, result.stdout) and not result.stderr.strip():
             break
         output = (result.stdout + result.stderr).strip()
-        if time.monotonic() >= deadline or not any(s in output for s in ("unknown indexing state", "Index is already changing state")):
+        if time.monotonic() >= deadline or not any(s in output for s in TRANSIENT):
             raise RuntimeError(f"mdutil -s {path} exited {result.returncode}: {output}")
         time.sleep(5)
     if volume_info(path) != before:

@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import importlib.util
+import io
 import json
 import plistlib
 import sqlite3
@@ -67,6 +68,60 @@ class PairedRecoveryTests(unittest.TestCase):
 
 
 class SpotlightTests(unittest.TestCase):
+    def test_retries_transient_disable_errors_before_verifying_the_state(self):
+        path = "/System/Volumes/Preboot"
+        disabled = path + ":\n\tIndexing disabled.\n"
+        for message in ("Error: unknown indexing state.", "Index is already changing state"):
+            with self.subTest(message=message):
+                responses = iter([subprocess.CompletedProcess("mdutil", 1, path + ":\n" + message, ""),
+                                  subprocess.CompletedProcess("mdutil", 0, disabled, ""),
+                                  subprocess.CompletedProcess("mdutil", 0, disabled, "")])
+
+                def execute(args, **options):
+                    result = next(responses)
+                    if options.get("check"):
+                        result.check_returncode()
+                    return result
+
+                with patch.object(spotlight_probe, "volume_info", return_value={"mountPoint": path}), \
+                        patch.object(spotlight_probe.subprocess, "run", side_effect=execute) as run, \
+                        patch.object(spotlight_probe.time, "monotonic", side_effect=[0, 1]), \
+                        patch.object(spotlight_probe.time, "sleep") as sleep, patch("sys.stderr", io.StringIO()):
+                    self.assertEqual(spotlight_probe.check_volume(path, True)["status"], "Indexing disabled.")
+                    self.assertEqual([call.args[0][-3:] for call in run.call_args_list],
+                                     [["-i", "off", path], ["-i", "off", path], ["/usr/bin/mdutil", "-s", path]])
+                    sleep.assert_called_once_with(5)
+
+    def test_rejects_unrelated_disable_errors_and_expired_transitions(self):
+        for output, elapsed in (("Operation not permitted", 1), ("unknown indexing state", 121)):
+            with self.subTest(output=output), \
+                    patch.object(spotlight_probe, "volume_info", return_value={}), \
+                    patch.object(spotlight_probe.subprocess, "run", return_value=subprocess.CompletedProcess("mdutil", 1, output, "")), \
+                    patch.object(spotlight_probe.time, "monotonic", side_effect=[0, elapsed]), \
+                    patch.object(spotlight_probe.time, "sleep") as sleep, patch("sys.stderr", io.StringIO()):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    spotlight_probe.check_volume("/System/Volumes/Preboot", True)
+                sleep.assert_not_called()
+
+    def test_rejects_a_changed_volume_before_retrying(self):
+        with patch.object(spotlight_probe, "volume_info", side_effect=[{"device": "one"}, {"device": "one"}, {"device": "two"}]), \
+                patch.object(spotlight_probe.subprocess, "run", return_value=subprocess.CompletedProcess("mdutil", 1, "unknown indexing state", "")) as run, \
+                patch.object(spotlight_probe.time, "monotonic", side_effect=[0, 1]), \
+                patch.object(spotlight_probe.time, "sleep"), patch("sys.stderr", io.StringIO()):
+            with self.assertRaisesRegex(RuntimeError, "Mounted volume changed"):
+                spotlight_probe.check_volume("/System/Volumes/Preboot", True)
+            run.assert_called_once()
+
+    def test_successful_disable_still_requires_explicit_disabled_status(self):
+        path = "/System/Volumes/Preboot"
+        with patch.object(spotlight_probe, "volume_info", return_value={}), \
+                patch.object(spotlight_probe.subprocess, "run", side_effect=[
+                    subprocess.CompletedProcess("mdutil", 0, "", ""),
+                    subprocess.CompletedProcess("mdutil", 0, path + ":\n\tIndexing enabled.\n", "")]), \
+                patch.object(spotlight_probe.time, "monotonic", side_effect=[0, 1]), patch("sys.stderr", io.StringIO()):
+            with self.assertRaisesRegex(RuntimeError, "Indexing enabled"):
+                spotlight_probe.check_volume(path, True)
+
     def test_beta_build_requires_the_exact_expected_identity(self):
         session = str(uuid.uuid4())
         for expected in ("26D5036g", "26C62"):
