@@ -118,7 +118,7 @@ verify_sip() {
   local expected_sip=${EXPECTED_GUEST_SIP:-} sip
   if [[ -z "$expected_sip" ]]; then
     case "$EXPECTED_VERSION/$EXPECTED_BUILD/$IMAGE_PROFILE/${IMAGE_FLAVOR:-standard}" in
-      27.3/26C62/xcode/slim|27.4/26D5036g/xcode/slim) expected_sip=disabled ;;
+      27.3/26C62/xcode/slim|27.3.1/26C91/xcode/slim|27.4/26D5036g/xcode/slim) expected_sip=disabled ;;
       26.6/25G72/*|26.6.1/25G76/*|27.3/26C62/*|27.3.1/26C91/*|27.4/26D5036g/*) expected_sip=enabled ;;
     esac
   fi
