@@ -72,6 +72,17 @@ Rosetta, and shuts down before acceptance. The
 acceptance clone receives no interactive repair. Tahoe Xcode profiles use their
 digest-pinned `nativeBase`, the pinned XIP in their input configuration, native
 Xcode component installation, and the same functional acceptance scripts.
+The 26.7.5 Base starts from its accepted Vanilla image and copies the approved
+software from the protected 26.6.1 Base, preserving stock protections. Its native Xcode build reads
+`native-tools-27.3.json` for fixed developer-tool versions, archives and checksums.
+`ci/prepare-native-tools.py` can reuse retained archives through `--reuse`;
+`NATIVE_TOOL_INPUTS` selects a previously prepared directory whose receipt and
+file identities are checked before reuse. Native Full and Slim retain the
+complete Apple-signed Xcode application and all nine SDKs; the selected simulator
+runtimes differ by flavor.
+The 26.7.5 profile installs the exact simulator builds through Xcode's managed
+MobileAsset downloads. Directory imports did not retain usable mounts across
+cold boots on this release. Metal continues to use its verified native export.
 Both native routes apply the declared image system policy to a separate parent
 clone before its first boot, renewing the inherited Gatekeeper rearm timestamp.
 

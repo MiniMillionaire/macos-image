@@ -37,7 +37,7 @@ valid_export() (
     *) return 1 ;;
   esac
 )
-rows=$(jq -er '(.runtimes[] | [.platform,.build,.version]),
+rows=$(jq -er '(select((.runtimeInstallation // "cached-import") == "cached-import") | .runtimes[] | [.platform,.build,.version]),
   (select(has("metalToolchainBuild")) | ["MetalToolchain",.metalToolchainBuild,""]) | @tsv' "$requirements")
 while IFS=$'\t' read -r platform build version; do
   case "$platform" in

@@ -105,6 +105,7 @@ native_base_reference() {
 validate_xcode_requirements() {
   local xcode=$1 requirements=$2
   jq -e --argjson platforms "$(jq .platforms "$xcode")" '.schemaVersion == 1 and
+    ((.runtimeInstallation // "cached-import") | . == "cached-import" or . == "managed") and
     (.diskBytes | type == "number" and . >= 64000000000 and . <= 2000000000000 and . % 1000000000 == 0) and
     (.runtimes | map(.platform) | unique) == ($platforms | sort) and
     (.runtimes | all(.[]; (.build | type == "string" and test("^[0-9]{2}[A-Z][0-9]{1,6}[a-z]?$")))) and

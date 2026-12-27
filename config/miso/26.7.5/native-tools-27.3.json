@@ -1,0 +1,1588 @@
+{
+  "schemaVersion": 1,
+  "homebrewCoreCommit": "4ec61a3598eb7424e66f01bfe68f929a90da095c",
+  "wixCommit": "8f636f84541e08e850f455d7cffdfbd7ba305d3f",
+  "tuistVersion": "4.220.1",
+  "flutter": {
+    "channel": "stable",
+    "dartSdkVersion": "3.14.4",
+    "engineRevision": "9cd60c2018612c4602571f959abc20236181c996",
+    "frameworkRevision": "fd84ba6db81a704a5cc59ea539c3ecc244c930b3",
+    "frameworkVersion": "3.50.4"
+  },
+  "rubyVersion": "4.0.10",
+  "rubygemsVersion": "4.0.20",
+  "casks": [
+    {
+      "token": "codex",
+      "version": "0.177.4",
+      "archive": "casks/codex/payload.tar.gz"
+    },
+    {
+      "token": "kiro-cli",
+      "version": "3.10.3",
+      "archive": "casks/kiro-cli/payload.zip"
+    },
+    {
+      "token": "claude-code",
+      "version": "2.1.345",
+      "archive": "casks/claude-code/claude"
+    }
+  ],
+  "android": [
+    {
+      "identifier": "cmdline-tools;20.0",
+      "revision": "20.0",
+      "archive": "android/commandlinetools-mac-14742923_latest.zip",
+      "root": "cmdline-tools"
+    },
+    {
+      "identifier": "platform-tools",
+      "revision": "37.0.3",
+      "archive": "android/platform-tools_r37.0.3-darwin.zip",
+      "root": "platform-tools"
+    },
+    {
+      "identifier": "platforms;android-36",
+      "revision": "2",
+      "archive": "android/platform-36_r02.zip",
+      "root": "android-36"
+    },
+    {
+      "identifier": "build-tools;36.0.0",
+      "revision": "36.0.0",
+      "archive": "android/build-tools_r36_macosx.zip",
+      "root": "android-16"
+    },
+    {
+      "identifier": "ndk;28.2.13676358",
+      "revision": "28.2.13676358",
+      "archive": "android/android-ndk-r28c-darwin.zip",
+      "root": "android-ndk-r28c"
+    }
+  ],
+  "gems": [
+    {
+      "name": "CFPropertyList",
+      "version": "3.0.8",
+      "path": "gems/CFPropertyList-3.0.8.gem"
+    },
+    {
+      "name": "abbrev",
+      "version": "0.1.2",
+      "path": "gems/abbrev-0.1.2.gem"
+    },
+    {
+      "name": "activesupport",
+      "version": "7.2.4",
+      "path": "gems/activesupport-7.2.4.gem"
+    },
+    {
+      "name": "addressable",
+      "version": "2.10.0",
+      "path": "gems/addressable-2.10.0.gem"
+    },
+    {
+      "name": "algoliasearch",
+      "version": "1.27.5",
+      "path": "gems/algoliasearch-1.27.5.gem"
+    },
+    {
+      "name": "artifactory",
+      "version": "3.0.17",
+      "path": "gems/artifactory-3.0.17.gem"
+    },
+    {
+      "name": "atomos",
+      "version": "0.1.3",
+      "path": "gems/atomos-0.1.3.gem"
+    },
+    {
+      "name": "aws-eventstream",
+      "version": "1.4.1",
+      "path": "gems/aws-eventstream-1.4.1.gem"
+    },
+    {
+      "name": "aws-partitions",
+      "version": "1.1325.0",
+      "path": "gems/aws-partitions-1.1325.0.gem"
+    },
+    {
+      "name": "aws-sdk-core",
+      "version": "3.277.0",
+      "path": "gems/aws-sdk-core-3.277.0.gem"
+    },
+    {
+      "name": "aws-sdk-kms",
+      "version": "1.148.0",
+      "path": "gems/aws-sdk-kms-1.148.0.gem"
+    },
+    {
+      "name": "aws-sdk-s3",
+      "version": "1.249.0",
+      "path": "gems/aws-sdk-s3-1.249.0.gem"
+    },
+    {
+      "name": "aws-sigv4",
+      "version": "1.12.1",
+      "path": "gems/aws-sigv4-1.12.1.gem"
+    },
+    {
+      "name": "babosa",
+      "version": "2.1.0",
+      "path": "gems/babosa-2.1.0.gem"
+    },
+    {
+      "name": "base64",
+      "version": "0.3.0",
+      "path": "gems/base64-0.3.0.gem"
+    },
+    {
+      "name": "benchmark",
+      "version": "0.5.0",
+      "path": "gems/benchmark-0.5.0.gem"
+    },
+    {
+      "name": "bigdecimal",
+      "version": "4.1.4",
+      "path": "gems/bigdecimal-4.1.4.gem"
+    },
+    {
+      "name": "bundler",
+      "version": "4.1.3",
+      "path": "gems/bundler-4.1.3.gem"
+    },
+    {
+      "name": "cgi",
+      "version": "0.5.2",
+      "path": "gems/cgi-0.5.2.gem"
+    },
+    {
+      "name": "claide",
+      "version": "1.1.0",
+      "path": "gems/claide-1.1.0.gem"
+    },
+    {
+      "name": "cocoapods",
+      "version": "1.17.0",
+      "path": "gems/cocoapods-1.17.0.gem"
+    },
+    {
+      "name": "cocoapods-core",
+      "version": "1.17.0",
+      "path": "gems/cocoapods-core-1.17.0.gem"
+    },
+    {
+      "name": "cocoapods-deintegrate",
+      "version": "1.0.5",
+      "path": "gems/cocoapods-deintegrate-1.0.5.gem"
+    },
+    {
+      "name": "cocoapods-downloader",
+      "version": "2.1",
+      "path": "gems/cocoapods-downloader-2.1.gem"
+    },
+    {
+      "name": "cocoapods-plugins",
+      "version": "1.0.0",
+      "path": "gems/cocoapods-plugins-1.0.0.gem"
+    },
+    {
+      "name": "cocoapods-search",
+      "version": "1.0.1",
+      "path": "gems/cocoapods-search-1.0.1.gem"
+    },
+    {
+      "name": "cocoapods-trunk",
+      "version": "1.6.0",
+      "path": "gems/cocoapods-trunk-1.6.0.gem"
+    },
+    {
+      "name": "cocoapods-try",
+      "version": "1.2.0",
+      "path": "gems/cocoapods-try-1.2.0.gem"
+    },
+    {
+      "name": "colored",
+      "version": "1.2",
+      "path": "gems/colored-1.2.gem"
+    },
+    {
+      "name": "colored2",
+      "version": "3.1.2",
+      "path": "gems/colored2-3.1.2.gem"
+    },
+    {
+      "name": "commander",
+      "version": "6.0.0",
+      "path": "gems/commander-6.0.0.gem"
+    },
+    {
+      "name": "concurrent-ruby",
+      "version": "1.3.8",
+      "path": "gems/concurrent-ruby-1.3.8.gem"
+    },
+    {
+      "name": "connection_pool",
+      "version": "2.5.5",
+      "path": "gems/connection_pool-2.5.5.gem"
+    },
+    {
+      "name": "csv",
+      "version": "3.3.8",
+      "path": "gems/csv-3.3.8.gem"
+    },
+    {
+      "name": "declarative",
+      "version": "0.0.20",
+      "path": "gems/declarative-0.0.20.gem"
+    },
+    {
+      "name": "digest-crc",
+      "version": "0.7.0",
+      "path": "gems/digest-crc-0.7.0.gem"
+    },
+    {
+      "name": "domain_name",
+      "version": "0.7.20261117",
+      "path": "gems/domain_name-0.7.20261117.gem"
+    },
+    {
+      "name": "dotenv",
+      "version": "3.2.0",
+      "path": "gems/dotenv-3.2.0.gem"
+    },
+    {
+      "name": "drb",
+      "version": "2.3.1",
+      "path": "gems/drb-2.3.1.gem"
+    },
+    {
+      "name": "erb",
+      "version": "6.1.0",
+      "path": "gems/erb-6.1.0.gem"
+    },
+    {
+      "name": "ethon",
+      "version": "0.19.2",
+      "path": "gems/ethon-0.19.2.gem"
+    },
+    {
+      "name": "excon",
+      "version": "1.20.0",
+      "path": "gems/excon-1.20.0.gem"
+    },
+    {
+      "name": "faraday",
+      "version": "2.17.0",
+      "path": "gems/faraday-2.17.0.gem"
+    },
+    {
+      "name": "faraday-cookie_jar",
+      "version": "0.0.8",
+      "path": "gems/faraday-cookie_jar-0.0.8.gem"
+    },
+    {
+      "name": "faraday-follow_redirects",
+      "version": "0.5.0",
+      "path": "gems/faraday-follow_redirects-0.5.0.gem"
+    },
+    {
+      "name": "faraday-multipart",
+      "version": "1.2.0",
+      "path": "gems/faraday-multipart-1.2.0.gem"
+    },
+    {
+      "name": "faraday-net_http",
+      "version": "3.5.0",
+      "path": "gems/faraday-net_http-3.5.0.gem"
+    },
+    {
+      "name": "faraday-retry",
+      "version": "2.4.0",
+      "path": "gems/faraday-retry-2.4.0.gem"
+    },
+    {
+      "name": "fastimage",
+      "version": "2.4.3",
+      "path": "gems/fastimage-2.4.3.gem"
+    },
+    {
+      "name": "fastlane",
+      "version": "2.243.0",
+      "path": "gems/fastlane-2.243.0.gem"
+    },
+    {
+      "name": "fastlane-sirp",
+      "version": "1.1.0",
+      "path": "gems/fastlane-sirp-1.1.0.gem"
+    },
+    {
+      "name": "ffi",
+      "version": "1.17.4",
+      "path": "gems/ffi-1.17.4.gem"
+    },
+    {
+      "name": "fourflusher",
+      "version": "2.3.1",
+      "path": "gems/fourflusher-2.3.1.gem"
+    },
+    {
+      "name": "fuzzy_match",
+      "version": "2.0.4",
+      "path": "gems/fuzzy_match-2.0.4.gem"
+    },
+    {
+      "name": "gh_inspector",
+      "version": "1.1.3",
+      "path": "gems/gh_inspector-1.1.3.gem"
+    },
+    {
+      "name": "google-apis-androidpublisher_v3",
+      "version": "0.113.0",
+      "path": "gems/google-apis-androidpublisher_v3-0.113.0.gem"
+    },
+    {
+      "name": "google-apis-core",
+      "version": "1.4.7",
+      "path": "gems/google-apis-core-1.4.7.gem"
+    },
+    {
+      "name": "google-apis-iamcredentials_v1",
+      "version": "0.30.0",
+      "path": "gems/google-apis-iamcredentials_v1-0.30.0.gem"
+    },
+    {
+      "name": "google-apis-playcustomapp_v1",
+      "version": "0.20.0",
+      "path": "gems/google-apis-playcustomapp_v1-0.20.0.gem"
+    },
+    {
+      "name": "google-apis-storage_v1",
+      "version": "0.72.0",
+      "path": "gems/google-apis-storage_v1-0.72.0.gem"
+    },
+    {
+      "name": "google-cloud-core",
+      "version": "1.9.1",
+      "path": "gems/google-cloud-core-1.9.1.gem"
+    },
+    {
+      "name": "google-cloud-env",
+      "version": "2.4.3",
+      "path": "gems/google-cloud-env-2.4.3.gem"
+    },
+    {
+      "name": "google-cloud-errors",
+      "version": "1.7.1",
+      "path": "gems/google-cloud-errors-1.7.1.gem"
+    },
+    {
+      "name": "google-cloud-storage",
+      "version": "1.63.1",
+      "path": "gems/google-cloud-storage-1.63.1.gem"
+    },
+    {
+      "name": "google-logging-utils",
+      "version": "0.2.2",
+      "path": "gems/google-logging-utils-0.2.2.gem"
+    },
+    {
+      "name": "googleauth",
+      "version": "1.18.0",
+      "path": "gems/googleauth-1.18.0.gem"
+    },
+    {
+      "name": "highline",
+      "version": "3.1.2",
+      "path": "gems/highline-3.1.2.gem"
+    },
+    {
+      "name": "http-cookie",
+      "version": "1.1.6",
+      "path": "gems/http-cookie-1.1.6.gem"
+    },
+    {
+      "name": "httpclient",
+      "version": "2.11.0",
+      "path": "gems/httpclient-2.11.0.gem"
+    },
+    {
+      "name": "i18n",
+      "version": "1.15.2",
+      "path": "gems/i18n-1.15.2.gem"
+    },
+    {
+      "name": "io-console",
+      "version": "0.9.6",
+      "path": "gems/io-console-0.9.6.gem"
+    },
+    {
+      "name": "irb",
+      "version": "1.19.0",
+      "path": "gems/irb-1.19.0.gem"
+    },
+    {
+      "name": "jmespath",
+      "version": "1.7.0",
+      "path": "gems/jmespath-1.7.0.gem"
+    },
+    {
+      "name": "json",
+      "version": "2.21.2",
+      "path": "gems/json-2.21.2.gem"
+    },
+    {
+      "name": "jwt",
+      "version": "3.5.0",
+      "path": "gems/jwt-3.5.0.gem"
+    },
+    {
+      "name": "logger",
+      "version": "1.7.0",
+      "path": "gems/logger-1.7.0.gem"
+    },
+    {
+      "name": "mini_magick",
+      "version": "5.4.1",
+      "path": "gems/mini_magick-5.4.1.gem"
+    },
+    {
+      "name": "mini_mime",
+      "version": "1.1.5",
+      "path": "gems/mini_mime-1.1.5.gem"
+    },
+    {
+      "name": "minitest",
+      "version": "5.27.0",
+      "path": "gems/minitest-5.27.0.gem"
+    },
+    {
+      "name": "molinillo",
+      "version": "0.8.0",
+      "path": "gems/molinillo-0.8.0.gem"
+    },
+    {
+      "name": "multi_json",
+      "version": "1.21.2",
+      "path": "gems/multi_json-1.21.2.gem"
+    },
+    {
+      "name": "multipart-post",
+      "version": "2.4.1",
+      "path": "gems/multipart-post-2.4.1.gem"
+    },
+    {
+      "name": "mutex_m",
+      "version": "0.3.0",
+      "path": "gems/mutex_m-0.3.0.gem"
+    },
+    {
+      "name": "nanaimo",
+      "version": "0.4.0",
+      "path": "gems/nanaimo-0.4.0.gem"
+    },
+    {
+      "name": "nap",
+      "version": "1.2.0",
+      "path": "gems/nap-1.2.0.gem"
+    },
+    {
+      "name": "naturally",
+      "version": "2.4.0",
+      "path": "gems/naturally-2.4.0.gem"
+    },
+    {
+      "name": "net-http",
+      "version": "0.11.1",
+      "path": "gems/net-http-0.11.1.gem"
+    },
+    {
+      "name": "net-protocol",
+      "version": "0.4.0",
+      "path": "gems/net-protocol-0.4.0.gem"
+    },
+    {
+      "name": "netrc",
+      "version": "0.11.0",
+      "path": "gems/netrc-0.11.0.gem"
+    },
+    {
+      "name": "nkf",
+      "version": "0.3.0",
+      "path": "gems/nkf-0.3.0.gem"
+    },
+    {
+      "name": "optparse",
+      "version": "0.8.1",
+      "path": "gems/optparse-0.8.1.gem"
+    },
+    {
+      "name": "os",
+      "version": "1.1.4",
+      "path": "gems/os-1.1.4.gem"
+    },
+    {
+      "name": "ostruct",
+      "version": "0.6.3",
+      "path": "gems/ostruct-0.6.3.gem"
+    },
+    {
+      "name": "plist",
+      "version": "3.7.3",
+      "path": "gems/plist-3.7.3.gem"
+    },
+    {
+      "name": "pp",
+      "version": "0.6.4",
+      "path": "gems/pp-0.6.4.gem"
+    },
+    {
+      "name": "prettyprint",
+      "version": "0.2.1",
+      "path": "gems/prettyprint-0.2.1.gem"
+    },
+    {
+      "name": "prism",
+      "version": "2.3.0",
+      "path": "gems/prism-2.3.0.gem"
+    },
+    {
+      "name": "pstore",
+      "version": "0.3.0",
+      "path": "gems/pstore-0.3.0.gem"
+    },
+    {
+      "name": "public_suffix",
+      "version": "4.0.7",
+      "path": "gems/public_suffix-4.0.7.gem"
+    },
+    {
+      "name": "rake",
+      "version": "13.4.2",
+      "path": "gems/rake-13.4.2.gem"
+    },
+    {
+      "name": "rbs",
+      "version": "4.3.0",
+      "path": "gems/rbs-4.3.0.gem"
+    },
+    {
+      "name": "rdoc",
+      "version": "8.1.0",
+      "path": "gems/rdoc-8.1.0.gem"
+    },
+    {
+      "name": "reline",
+      "version": "0.8.0",
+      "path": "gems/reline-0.8.0.gem"
+    },
+    {
+      "name": "representable",
+      "version": "3.4.0",
+      "path": "gems/representable-3.4.0.gem"
+    },
+    {
+      "name": "retriable",
+      "version": "5.0.2",
+      "path": "gems/retriable-5.0.2.gem"
+    },
+    {
+      "name": "rexml",
+      "version": "3.5.1",
+      "path": "gems/rexml-3.5.1.gem"
+    },
+    {
+      "name": "rouge",
+      "version": "3.28.0",
+      "path": "gems/rouge-3.28.0.gem"
+    },
+    {
+      "name": "ruby-macho",
+      "version": "4.1.0",
+      "path": "gems/ruby-macho-4.1.0.gem"
+    },
+    {
+      "name": "rubyzip",
+      "version": "3.9.0",
+      "path": "gems/rubyzip-3.9.0.gem"
+    },
+    {
+      "name": "securerandom",
+      "version": "0.4.1",
+      "path": "gems/securerandom-0.4.1.gem"
+    },
+    {
+      "name": "security",
+      "version": "0.4.0",
+      "path": "gems/security-0.4.0.gem"
+    },
+    {
+      "name": "signet",
+      "version": "0.22.6",
+      "path": "gems/signet-0.22.6.gem"
+    },
+    {
+      "name": "simctl",
+      "version": "1.6.10",
+      "path": "gems/simctl-1.6.10.gem"
+    },
+    {
+      "name": "terminal-notifier",
+      "version": "3.1.0",
+      "path": "gems/terminal-notifier-3.1.0.gem"
+    },
+    {
+      "name": "terminal-table",
+      "version": "4.1.0",
+      "path": "gems/terminal-table-4.1.0.gem"
+    },
+    {
+      "name": "timeout",
+      "version": "0.6.1",
+      "path": "gems/timeout-0.6.1.gem"
+    },
+    {
+      "name": "trailblazer-option",
+      "version": "0.1.2",
+      "path": "gems/trailblazer-option-0.1.2.gem"
+    },
+    {
+      "name": "tsort",
+      "version": "0.2.0",
+      "path": "gems/tsort-0.2.0.gem"
+    },
+    {
+      "name": "tty-cursor",
+      "version": "0.7.1",
+      "path": "gems/tty-cursor-0.7.1.gem"
+    },
+    {
+      "name": "tty-screen",
+      "version": "0.8.2",
+      "path": "gems/tty-screen-0.8.2.gem"
+    },
+    {
+      "name": "tty-spinner",
+      "version": "0.9.3",
+      "path": "gems/tty-spinner-0.9.3.gem"
+    },
+    {
+      "name": "typhoeus",
+      "version": "1.8.0",
+      "path": "gems/typhoeus-1.8.0.gem"
+    },
+    {
+      "name": "tzinfo",
+      "version": "2.0.6",
+      "path": "gems/tzinfo-2.0.6.gem"
+    },
+    {
+      "name": "uber",
+      "version": "0.1.0",
+      "path": "gems/uber-0.1.0.gem"
+    },
+    {
+      "name": "unicode-display_width",
+      "version": "3.3.0",
+      "path": "gems/unicode-display_width-3.3.0.gem"
+    },
+    {
+      "name": "unicode-emoji",
+      "version": "4.3.0",
+      "path": "gems/unicode-emoji-4.3.0.gem"
+    },
+    {
+      "name": "uri",
+      "version": "1.1.4",
+      "path": "gems/uri-1.1.4.gem"
+    },
+    {
+      "name": "word_wrap",
+      "version": "1.0.0",
+      "path": "gems/word_wrap-1.0.0.gem"
+    },
+    {
+      "name": "xcodeproj",
+      "version": "1.28.1",
+      "path": "gems/xcodeproj-1.28.1.gem"
+    },
+    {
+      "name": "xcpretty",
+      "version": "0.4.1",
+      "path": "gems/xcpretty-0.4.1.gem"
+    },
+    {
+      "name": "xcpretty-travis-formatter",
+      "version": "1.0.1",
+      "path": "gems/xcpretty-travis-formatter-1.0.1.gem"
+    }
+  ],
+  "files": [
+    {
+      "path": "casks/codex/payload.tar.gz",
+      "bytes": 170807262,
+      "sha256": "3bde8796924a26ba7a424aca76c739634bad495517d605b712dbf0a1c565c32c",
+      "url": "https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-package-aarch64-apple-darwin.tar.gz"
+    },
+    {
+      "path": "casks/codex/codex.rb",
+      "bytes": 946,
+      "sha256": "bf5d32124a558d344624499c9654d259a4d2719799db1d985a4039bb3fd2ebff",
+      "url": "https://raw.githubusercontent.com/Homebrew/homebrew-cask/b715b7261ecd9e64b5ec87d030e60d9e681d86f9/Casks/c/codex.rb"
+    },
+    {
+      "path": "casks/kiro-cli/payload.zip",
+      "bytes": 271115262,
+      "sha256": "55721784d76bb111320628f2d97b38be261016919f02f82d568cf8dfb11bf337",
+      "url": "https://desktop-release.q.us-east-1.amazonaws.com/3.10.3/kirocli-universal-darwin.zip"
+    },
+    {
+      "path": "casks/kiro-cli/kiro-cli.rb",
+      "bytes": 947,
+      "sha256": "6addb9206725b77fc5a11fe226534268ebe4e57f045fb18c43c5354bd58e3db1",
+      "url": "https://raw.githubusercontent.com/Homebrew/homebrew-cask/b715b7261ecd9e64b5ec87d030e60d9e681d86f9/Casks/k/kiro-cli.rb"
+    },
+    {
+      "path": "casks/claude-code/claude",
+      "bytes": 317745840,
+      "sha256": "5aa4a299fe6fc9d03003c1e98684b2f27ccb9ebf0f29fd0467e98eacd5ab737c",
+      "url": "https://downloads.claude.ai/claude-code-releases/2.1.345/darwin-arm64/claude"
+    },
+    {
+      "path": "casks/claude-code/claude-code.rb",
+      "bytes": 1149,
+      "sha256": "cd0b6e9bdc14aafd72b83b61ed4b1b698677fca05504f6ba6b4e19ad92733a12",
+      "url": "https://raw.githubusercontent.com/Homebrew/homebrew-cask/b715b7261ecd9e64b5ec87d030e60d9e681d86f9/Casks/c/claude-code.rb"
+    },
+    {
+      "path": "android/commandlinetools-mac-14742923_latest.zip",
+      "bytes": 150703968,
+      "sha256": "ed304c5ede3718541e4f978e4ae870a4d853db74af6c16d920588d48523b9dee",
+      "url": "https://dl.google.com/android/repository/commandlinetools-mac-14742923_latest.zip"
+    },
+    {
+      "path": "android/platform-tools_r37.0.3-darwin.zip",
+      "bytes": 16597626,
+      "sha256": "df21339b9371fef9b19264404338dc686f59a88a1dce634b963da344909001d6",
+      "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-darwin.zip"
+    },
+    {
+      "path": "android/platform-36_r02.zip",
+      "bytes": 65878410,
+      "sha256": "37607369a28c5b640b3a7998868d45898ebcb777565a0e85f9acf36f29631d2e",
+      "url": "https://dl.google.com/android/repository/platform-36_r02.zip"
+    },
+    {
+      "path": "android/build-tools_r36_macosx.zip",
+      "bytes": 79121749,
+      "sha256": "04e7f3a72044de4926fa038fa0e251a37bba1e1c3fb8beab6f8401bfd9eb4bf3",
+      "url": "https://dl.google.com/android/repository/build-tools_r36_macosx.zip"
+    },
+    {
+      "path": "android/android-ndk-r28c-darwin.zip",
+      "bytes": 952495160,
+      "sha256": "0d4599e8bbf1a1668a0d51a541729b2246360f350018a2081d0b302dbb594f2a",
+      "url": "https://dl.google.com/android/repository/android-ndk-r28c-darwin.zip"
+    },
+    {
+      "path": "gems/CFPropertyList-3.0.8.gem",
+      "bytes": 18432,
+      "sha256": "2c99d0d980536d3d7ab252f7bd59ac8be50fbdd1ff487c98c949bb66bb114261",
+      "url": "https://rubygems.org/downloads/CFPropertyList-3.0.8.gem"
+    },
+    {
+      "path": "gems/abbrev-0.1.2.gem",
+      "bytes": 8704,
+      "sha256": "ad1b4eaaaed4cb722d5684d63949e4bde1d34f2a95e20db93aecfe7cbac74242",
+      "url": "https://rubygems.org/downloads/abbrev-0.1.2.gem"
+    },
+    {
+      "path": "gems/activesupport-7.2.4.gem",
+      "bytes": 251904,
+      "sha256": "b97027b31e111675dba67b86edcd589acc25a0dddf8eecacca18d33a703a0788",
+      "url": "https://rubygems.org/downloads/activesupport-7.2.4.gem"
+    },
+    {
+      "path": "gems/addressable-2.10.0.gem",
+      "bytes": 121344,
+      "sha256": "5e13b9c001adf01dd65ad6e0d2a91d2bc07885c0ff2b83f48cbcd95e08d9de62",
+      "url": "https://rubygems.org/downloads/addressable-2.10.0.gem"
+    },
+    {
+      "path": "gems/algoliasearch-1.27.5.gem",
+      "bytes": 224768,
+      "sha256": "26c1cddf3c2ec4bd60c148389e42702c98fdac862881dc6b07a4c0b89ffec853",
+      "url": "https://rubygems.org/downloads/algoliasearch-1.27.5.gem"
+    },
+    {
+      "path": "gems/artifactory-3.0.17.gem",
+      "bytes": 30208,
+      "sha256": "3023d5c964c31674090d655a516f38ca75665c15084140c08b7f2841131af263",
+      "url": "https://rubygems.org/downloads/artifactory-3.0.17.gem"
+    },
+    {
+      "path": "gems/atomos-0.1.3.gem",
+      "bytes": 10240,
+      "sha256": "7d43b22f2454a36bace5532d30785b06de3711399cb1c6bf932573eda536789f",
+      "url": "https://rubygems.org/downloads/atomos-0.1.3.gem"
+    },
+    {
+      "path": "gems/aws-eventstream-1.4.1.gem",
+      "bytes": 13824,
+      "sha256": "ceb6a99c61df4bb00344e54aed0351574beca24f87a0d1487d1d2ed80929ce96",
+      "url": "https://rubygems.org/downloads/aws-eventstream-1.4.1.gem"
+    },
+    {
+      "path": "gems/aws-partitions-1.1325.0.gem",
+      "bytes": 85504,
+      "sha256": "ba6162ac9c95514030c51e822cf42a7efd185e4e82b8e11b824193ca72e61095",
+      "url": "https://rubygems.org/downloads/aws-partitions-1.1325.0.gem"
+    },
+    {
+      "path": "gems/aws-sdk-core-3.277.0.gem",
+      "bytes": 466944,
+      "sha256": "ca7416bdbf39c72360c18e44c316989a7c4b0655916e6cf661631417f0be42da",
+      "url": "https://rubygems.org/downloads/aws-sdk-core-3.277.0.gem"
+    },
+    {
+      "path": "gems/aws-sdk-kms-1.148.0.gem",
+      "bytes": 186880,
+      "sha256": "7cbce5a6735b2bf10b27b1aafae36eaedacff49b84269079fd1a6e6897006f35",
+      "url": "https://rubygems.org/downloads/aws-sdk-kms-1.148.0.gem"
+    },
+    {
+      "path": "gems/aws-sdk-s3-1.249.0.gem",
+      "bytes": 626688,
+      "sha256": "f63e6f97ca743f613490dc3dd64c7e6a37f04094d90e305a247032693e6059fc",
+      "url": "https://rubygems.org/downloads/aws-sdk-s3-1.249.0.gem"
+    },
+    {
+      "path": "gems/aws-sigv4-1.12.1.gem",
+      "bytes": 19456,
+      "sha256": "6973ff95cb0fd0dc58ba26e90e9510a2219525d07620c8babeb70ef831826c00",
+      "url": "https://rubygems.org/downloads/aws-sigv4-1.12.1.gem"
+    },
+    {
+      "path": "gems/babosa-2.1.0.gem",
+      "bytes": 20992,
+      "sha256": "36bdf8d7d0e90180ee03386e7f81cd70ad5e9cc53c4cbca79641fa6624de12b4",
+      "url": "https://rubygems.org/downloads/babosa-2.1.0.gem"
+    },
+    {
+      "path": "gems/base64-0.3.0.gem",
+      "bytes": 11776,
+      "sha256": "27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b",
+      "url": "https://rubygems.org/downloads/base64-0.3.0.gem"
+    },
+    {
+      "path": "gems/benchmark-0.5.0.gem",
+      "bytes": 14336,
+      "sha256": "465df122341aedcb81a2a24b4d3bd19b6c67c1530713fd533f3ff034e419236c",
+      "url": "https://rubygems.org/downloads/benchmark-0.5.0.gem"
+    },
+    {
+      "path": "gems/bigdecimal-4.1.4.gem",
+      "bytes": 117248,
+      "sha256": "786b23cdc1f7d300c68400d618781cf8c812a5eceb657e7792774569a8cae593",
+      "url": "https://rubygems.org/downloads/bigdecimal-4.1.4.gem"
+    },
+    {
+      "path": "gems/bundler-4.1.3.gem",
+      "bytes": 425984,
+      "sha256": "5807d141e3a53501cc341457331d90a2ee26f94774fda0e270e8291ae09d26bb",
+      "url": "https://rubygems.org/downloads/bundler-4.1.3.gem"
+    },
+    {
+      "path": "gems/cgi-0.5.2.gem",
+      "bytes": 41984,
+      "sha256": "61ca30298171190fd4fa0d8018e57ada456eae9b7a2b78526debf7f0a0e6f8bb",
+      "url": "https://rubygems.org/downloads/cgi-0.5.2.gem"
+    },
+    {
+      "path": "gems/claide-1.1.0.gem",
+      "bytes": 28160,
+      "sha256": "6d3c5c089dde904d96aa30e73306d0d4bd444b1accb9b3125ce14a3c0183f82e",
+      "url": "https://rubygems.org/downloads/claide-1.1.0.gem"
+    },
+    {
+      "path": "gems/cocoapods-1.17.0.gem",
+      "bytes": 299008,
+      "sha256": "dacf6f11ac3b00d60e6dd326485b616935230aacf95f385d145db27bfdf284af",
+      "url": "https://rubygems.org/downloads/cocoapods-1.17.0.gem"
+    },
+    {
+      "path": "gems/cocoapods-core-1.17.0.gem",
+      "bytes": 104448,
+      "sha256": "a9e3d0dd36ab1b48935236d77a15cad9171217f13c6010c8e2ae3c0f455daf5b",
+      "url": "https://rubygems.org/downloads/cocoapods-core-1.17.0.gem"
+    },
+    {
+      "path": "gems/cocoapods-deintegrate-1.0.5.gem",
+      "bytes": 7680,
+      "sha256": "517c2a448ef563afe99b6e7668704c27f5de9e02715a88ee9de6974dc1b3f6a2",
+      "url": "https://rubygems.org/downloads/cocoapods-deintegrate-1.0.5.gem"
+    },
+    {
+      "path": "gems/cocoapods-downloader-2.1.gem",
+      "bytes": 13312,
+      "sha256": "bb6ebe1b3966dc4055de54f7a28b773485ac724fdf575d9bee2212d235e7b6d1",
+      "url": "https://rubygems.org/downloads/cocoapods-downloader-2.1.gem"
+    },
+    {
+      "path": "gems/cocoapods-plugins-1.0.0.gem",
+      "bytes": 23552,
+      "sha256": "725d17ce90b52f862e73476623fd91441b4430b742d8a071000831efb440ca9a",
+      "url": "https://rubygems.org/downloads/cocoapods-plugins-1.0.0.gem"
+    },
+    {
+      "path": "gems/cocoapods-search-1.0.1.gem",
+      "bytes": 15872,
+      "sha256": "1b133b0e6719ed439bd840e84a1828cca46425ab73a11eff5e096c3b2df05589",
+      "url": "https://rubygems.org/downloads/cocoapods-search-1.0.1.gem"
+    },
+    {
+      "path": "gems/cocoapods-trunk-1.6.0.gem",
+      "bytes": 24576,
+      "sha256": "5f5bda8c172afead48fa2d43a718cf534b1313c367ba1194cebdeb9bfee9ed31",
+      "url": "https://rubygems.org/downloads/cocoapods-trunk-1.6.0.gem"
+    },
+    {
+      "path": "gems/cocoapods-try-1.2.0.gem",
+      "bytes": 16896,
+      "sha256": "145b946c6e7747ed0301d975165157951153d27469e6b2763c83e25c84b9defe",
+      "url": "https://rubygems.org/downloads/cocoapods-try-1.2.0.gem"
+    },
+    {
+      "path": "gems/colored-1.2.gem",
+      "bytes": 5632,
+      "sha256": "9d82b47ac589ce7f6cab64b1f194a2009e9fd00c326a5357321f44afab2c1d2c",
+      "url": "https://rubygems.org/downloads/colored-1.2.gem"
+    },
+    {
+      "path": "gems/colored2-3.1.2.gem",
+      "bytes": 10240,
+      "sha256": "b13c2bd7eeae2cf7356a62501d398e72fde78780bd26aec6a979578293c28b4a",
+      "url": "https://rubygems.org/downloads/colored2-3.1.2.gem"
+    },
+    {
+      "path": "gems/commander-6.0.0.gem",
+      "bytes": 33792,
+      "sha256": "5292e419344024ee3d695ce575dfd35531638caedae5ab0fb45db6598bb2346f",
+      "url": "https://rubygems.org/downloads/commander-6.0.0.gem"
+    },
+    {
+      "path": "gems/concurrent-ruby-1.3.8.gem",
+      "bytes": 350720,
+      "sha256": "b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1",
+      "url": "https://rubygems.org/downloads/concurrent-ruby-1.3.8.gem"
+    },
+    {
+      "path": "gems/connection_pool-2.5.5.gem",
+      "bytes": 13312,
+      "sha256": "e54ff92855753df1fd7c59fa04a398833355f27dd14c074f8c83a05f72a716ad",
+      "url": "https://rubygems.org/downloads/connection_pool-2.5.5.gem"
+    },
+    {
+      "path": "gems/csv-3.3.8.gem",
+      "bytes": 75264,
+      "sha256": "1cac2923c8aace44c53f43953ab4ba38f347f4edccccec31c1e6036c09bf8a07",
+      "url": "https://rubygems.org/downloads/csv-3.3.8.gem"
+    },
+    {
+      "path": "gems/declarative-0.0.20.gem",
+      "bytes": 10752,
+      "sha256": "8021dd6cb17ab2b61233c56903d3f5a259c5cf43c80ff332d447d395b17d9ff9",
+      "url": "https://rubygems.org/downloads/declarative-0.0.20.gem"
+    },
+    {
+      "path": "gems/digest-crc-0.7.0.gem",
+      "bytes": 71168,
+      "sha256": "64adc23a26a241044cbe6732477ca1b3c281d79e2240bcff275a37a5a0d78c07",
+      "url": "https://rubygems.org/downloads/digest-crc-0.7.0.gem"
+    },
+    {
+      "path": "gems/domain_name-0.7.20261117.gem",
+      "bytes": 167424,
+      "sha256": "13f6a6cc6190892a75041b606d90bfb358ecbd869c1099fdd57b83b11d79269e",
+      "url": "https://rubygems.org/downloads/domain_name-0.7.20261117.gem"
+    },
+    {
+      "path": "gems/dotenv-3.2.0.gem",
+      "bytes": 17408,
+      "sha256": "e375b83121ea7ca4ce20f214740076129ab8514cd81378161f11c03853fe619d",
+      "url": "https://rubygems.org/downloads/dotenv-3.2.0.gem"
+    },
+    {
+      "path": "gems/drb-2.3.1.gem",
+      "bytes": 31744,
+      "sha256": "97bcea6914e9a796ba04985aee24d56252d56e42021d791d6335d4a839caf63d",
+      "url": "https://rubygems.org/downloads/drb-2.3.1.gem"
+    },
+    {
+      "path": "gems/erb-6.1.0.gem",
+      "bytes": 31232,
+      "sha256": "23b3069b7da84f36519eb4a18f40bb8e79b98efa9afacdaaf19e39eff350037b",
+      "url": "https://rubygems.org/downloads/erb-6.1.0.gem"
+    },
+    {
+      "path": "gems/ethon-0.19.2.gem",
+      "bytes": 93696,
+      "sha256": "805717b6d0e6221e8a1d654270e839709846219df2e326d59642f595ae6de7b2",
+      "url": "https://rubygems.org/downloads/ethon-0.19.2.gem"
+    },
+    {
+      "path": "gems/excon-1.20.0.gem",
+      "bytes": 160256,
+      "sha256": "c769a23a071459dbc3d8dc2903366f413407cc504cfb78f997aec731bbbfc869",
+      "url": "https://rubygems.org/downloads/excon-1.20.0.gem"
+    },
+    {
+      "path": "gems/faraday-2.17.0.gem",
+      "bytes": 108544,
+      "sha256": "03133b59bf91442cc161eca7300b5c923024d2f67100b651baf584ce3d6c081d",
+      "url": "https://rubygems.org/downloads/faraday-2.17.0.gem"
+    },
+    {
+      "path": "gems/faraday-cookie_jar-0.0.8.gem",
+      "bytes": 7680,
+      "sha256": "0140605823f8cc63c7028fccee486aaed8e54835c360cffc1f7c8c07c4299dbb",
+      "url": "https://rubygems.org/downloads/faraday-cookie_jar-0.0.8.gem"
+    },
+    {
+      "path": "gems/faraday-follow_redirects-0.5.0.gem",
+      "bytes": 9216,
+      "sha256": "5cde93c894b30943a5d2b93c2fe9284216a6b756f7af406a1e55f211d97d10ad",
+      "url": "https://rubygems.org/downloads/faraday-follow_redirects-0.5.0.gem"
+    },
+    {
+      "path": "gems/faraday-multipart-1.2.0.gem",
+      "bytes": 10752,
+      "sha256": "7d89a949693714176f612323ca13746a2ded204031a6ba528adee788694ef757",
+      "url": "https://rubygems.org/downloads/faraday-multipart-1.2.0.gem"
+    },
+    {
+      "path": "gems/faraday-net_http-3.5.0.gem",
+      "bytes": 8704,
+      "sha256": "2e7094c34e38754ee048cc3df47376f8657005d9375f8473bce1c3b526a22e36",
+      "url": "https://rubygems.org/downloads/faraday-net_http-3.5.0.gem"
+    },
+    {
+      "path": "gems/faraday-retry-2.4.0.gem",
+      "bytes": 11776,
+      "sha256": "7b79c48fb7e56526faf247b12d94a680071ff40c9fda7cf1ec1549439ad11ebe",
+      "url": "https://rubygems.org/downloads/faraday-retry-2.4.0.gem"
+    },
+    {
+      "path": "gems/fastimage-2.4.3.gem",
+      "bytes": 18432,
+      "sha256": "304457e3c35bfdaefda3f1dacab2222a96b230b8ce6977b6b54748c1cc7ec539",
+      "url": "https://rubygems.org/downloads/fastimage-2.4.3.gem"
+    },
+    {
+      "path": "gems/fastlane-2.243.0.gem",
+      "bytes": 1282560,
+      "sha256": "33a17d4eb216a40f6b4ec85986e62e5bce5074b85ec51998b1085e1a8701c0a7",
+      "url": "https://rubygems.org/downloads/fastlane-2.243.0.gem"
+    },
+    {
+      "path": "gems/fastlane-sirp-1.1.0.gem",
+      "bytes": 38400,
+      "sha256": "10bc94f9682efd8e1badfb31452a76dd8981f1f3a33717c765fde6d75b54d847",
+      "url": "https://rubygems.org/downloads/fastlane-sirp-1.1.0.gem"
+    },
+    {
+      "path": "gems/ffi-1.17.4.gem",
+      "bytes": 894464,
+      "sha256": "bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf",
+      "url": "https://rubygems.org/downloads/ffi-1.17.4.gem"
+    },
+    {
+      "path": "gems/fourflusher-2.3.1.gem",
+      "bytes": 12288,
+      "sha256": "1b3de61c7c791b6a4e64f31e3719eb25203d151746bb519a0292bff1065ccaa9",
+      "url": "https://rubygems.org/downloads/fourflusher-2.3.1.gem"
+    },
+    {
+      "path": "gems/fuzzy_match-2.0.4.gem",
+      "bytes": 112640,
+      "sha256": "b5de4f95816589c5b5c3ad13770c0af539b75131c158135b3f3bbba75d0cfca5",
+      "url": "https://rubygems.org/downloads/fuzzy_match-2.0.4.gem"
+    },
+    {
+      "path": "gems/gh_inspector-1.1.3.gem",
+      "bytes": 12800,
+      "sha256": "04cca7171b87164e053aa43147971d3b7f500fcb58177698886b48a9fc4a1939",
+      "url": "https://rubygems.org/downloads/gh_inspector-1.1.3.gem"
+    },
+    {
+      "path": "gems/google-apis-androidpublisher_v3-0.113.0.gem",
+      "bytes": 132608,
+      "sha256": "fac40abd295217141d2cdc71375a919557a49fdf55946afb6934f1cd712f9f7f",
+      "url": "https://rubygems.org/downloads/google-apis-androidpublisher_v3-0.113.0.gem"
+    },
+    {
+      "path": "gems/google-apis-core-1.4.7.gem",
+      "bytes": 48640,
+      "sha256": "e9bb25a81ec8142ffeb7dc68300e90e66bf1b247dee8f75eb37aae10d971056b",
+      "url": "https://rubygems.org/downloads/google-apis-core-1.4.7.gem"
+    },
+    {
+      "path": "gems/google-apis-iamcredentials_v1-0.30.0.gem",
+      "bytes": 16384,
+      "sha256": "46cbbd1879689e3ce8ec65be3583d62a0cba04a507855d9734c345349b1391bc",
+      "url": "https://rubygems.org/downloads/google-apis-iamcredentials_v1-0.30.0.gem"
+    },
+    {
+      "path": "gems/google-apis-playcustomapp_v1-0.20.0.gem",
+      "bytes": 13312,
+      "sha256": "da6029bb3667cadff6d07d12a343b7eeab2f1f0557457a90e393cb2bd4f45124",
+      "url": "https://rubygems.org/downloads/google-apis-playcustomapp_v1-0.20.0.gem"
+    },
+    {
+      "path": "gems/google-apis-storage_v1-0.72.0.gem",
+      "bytes": 56832,
+      "sha256": "088839af8b20bb2a58382a3d842b287c954b80546ca14d66c72454b211ccc09c",
+      "url": "https://rubygems.org/downloads/google-apis-storage_v1-0.72.0.gem"
+    },
+    {
+      "path": "gems/google-cloud-core-1.9.1.gem",
+      "bytes": 20480,
+      "sha256": "6590e393cbeadf018e6880038e19348d2ccfc83000625c569a9b21ab3b450af0",
+      "url": "https://rubygems.org/downloads/google-cloud-core-1.9.1.gem"
+    },
+    {
+      "path": "gems/google-cloud-env-2.4.3.gem",
+      "bytes": 34304,
+      "sha256": "e135d0701a6c9b8622e966a2ac98c55907819ef7be5196aa192e1836bf2d699a",
+      "url": "https://rubygems.org/downloads/google-cloud-env-2.4.3.gem"
+    },
+    {
+      "path": "gems/google-cloud-errors-1.7.1.gem",
+      "bytes": 14848,
+      "sha256": "818bcf30998d10f28f30532a2595b49438cb7abf42f6ac495843078839987207",
+      "url": "https://rubygems.org/downloads/google-cloud-errors-1.7.1.gem"
+    },
+    {
+      "path": "gems/google-cloud-storage-1.63.1.gem",
+      "bytes": 114176,
+      "sha256": "b62d5c5a68b3884bca78e2c2e4e00b85ff312d81b15225bc6aa5de9333a15995",
+      "url": "https://rubygems.org/downloads/google-cloud-storage-1.63.1.gem"
+    },
+    {
+      "path": "gems/google-logging-utils-0.2.2.gem",
+      "bytes": 14336,
+      "sha256": "ad2436ef22e918e2b1c3ad2bbaf5949f42f5389d49fd37e41b43bbdd3068e27c",
+      "url": "https://rubygems.org/downloads/google-logging-utils-0.2.2.gem"
+    },
+    {
+      "path": "gems/googleauth-1.18.0.gem",
+      "bytes": 77312,
+      "sha256": "aeba2c3e935384f0745f9b720b7dbc0e705e1c29c7e68d0b445f1251c004d336",
+      "url": "https://rubygems.org/downloads/googleauth-1.18.0.gem"
+    },
+    {
+      "path": "gems/highline-3.1.2.gem",
+      "bytes": 218624,
+      "sha256": "67cbd34d19f6ef11a7ee1d82ffab5d36dfd5b3be861f450fc1716c7125f4bb4a",
+      "url": "https://rubygems.org/downloads/highline-3.1.2.gem"
+    },
+    {
+      "path": "gems/http-cookie-1.1.6.gem",
+      "bytes": 26624,
+      "sha256": "ba4b82be64de61dc281243dac70e3c382c45142f20268ed9276a3670c93feaa9",
+      "url": "https://rubygems.org/downloads/http-cookie-1.1.6.gem"
+    },
+    {
+      "path": "gems/httpclient-2.11.0.gem",
+      "bytes": 376320,
+      "sha256": "9ebadb93fa2815f1916932546db49dc03e85902af04deb2c4a6ddf7bbd54ea89",
+      "url": "https://rubygems.org/downloads/httpclient-2.11.0.gem"
+    },
+    {
+      "path": "gems/i18n-1.15.2.gem",
+      "bytes": 47616,
+      "sha256": "00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5",
+      "url": "https://rubygems.org/downloads/i18n-1.15.2.gem"
+    },
+    {
+      "path": "gems/io-console-0.9.6.gem",
+      "bytes": 32768,
+      "sha256": "1df4aee1622ab6666cd0a5ae5ad9ccc77bddd32d6c3a325fa452011ef1e4b9c1",
+      "url": "https://rubygems.org/downloads/io-console-0.9.6.gem"
+    },
+    {
+      "path": "gems/irb-1.19.0.gem",
+      "bytes": 105472,
+      "sha256": "55ee56acbdd6c9fe06a2e6909f46a24e5c41f45f16906bab04e8049cf46f1d27",
+      "url": "https://rubygems.org/downloads/irb-1.19.0.gem"
+    },
+    {
+      "path": "gems/jmespath-1.7.0.gem",
+      "bytes": 23552,
+      "sha256": "bc157b11bf3fd676b1156d64370f62c65d9d5a9b5dd827360957f42321d76ca7",
+      "url": "https://rubygems.org/downloads/jmespath-1.7.0.gem"
+    },
+    {
+      "path": "gems/json-2.21.2.gem",
+      "bytes": 112640,
+      "sha256": "1f1d3b7cf2b3ba1a69beca0bb6db13d5438b80bff3cd54cdaaa620b9b07c1c6a",
+      "url": "https://rubygems.org/downloads/json-2.21.2.gem"
+    },
+    {
+      "path": "gems/jwt-3.5.0.gem",
+      "bytes": 74752,
+      "sha256": "ae3eee40256437d0109098107a46c97e7593a39c0f54a2a2dae7eec172eea6ef",
+      "url": "https://rubygems.org/downloads/jwt-3.5.0.gem"
+    },
+    {
+      "path": "gems/logger-1.7.0.gem",
+      "bytes": 16896,
+      "sha256": "196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203",
+      "url": "https://rubygems.org/downloads/logger-1.7.0.gem"
+    },
+    {
+      "path": "gems/mini_magick-5.4.1.gem",
+      "bytes": 26112,
+      "sha256": "4f47de71c7aa285f37568c4742a586f467dc4df14d6a889ba344fae031a55cb2",
+      "url": "https://rubygems.org/downloads/mini_magick-5.4.1.gem"
+    },
+    {
+      "path": "gems/mini_mime-1.1.5.gem",
+      "bytes": 35328,
+      "sha256": "8681b7e2e4215f2a159f9400b5816d85e9d8c6c6b491e96a12797e798f8bccef",
+      "url": "https://rubygems.org/downloads/mini_mime-1.1.5.gem"
+    },
+    {
+      "path": "gems/minitest-5.27.0.gem",
+      "bytes": 101888,
+      "sha256": "2d3b17f8a36fe7801c1adcffdbc38233b938eb0b4966e97a6739055a45fa77d5",
+      "url": "https://rubygems.org/downloads/minitest-5.27.0.gem"
+    },
+    {
+      "path": "gems/molinillo-0.8.0.gem",
+      "bytes": 29696,
+      "sha256": "efbff2716324e2a30bccd3eba1ff3a735f4d5d53ffddbc6a2f32c0ca9433045d",
+      "url": "https://rubygems.org/downloads/molinillo-0.8.0.gem"
+    },
+    {
+      "path": "gems/multi_json-1.21.2.gem",
+      "bytes": 27648,
+      "sha256": "245531eaf54bdba57aba515ff08b4503505c5e09911daa89c5a561e2f85bea8e",
+      "url": "https://rubygems.org/downloads/multi_json-1.21.2.gem"
+    },
+    {
+      "path": "gems/multipart-post-2.4.1.gem",
+      "bytes": 15872,
+      "sha256": "9872d03a8e552020ca096adadbf5e3cb1cd1cdd6acd3c161136b8a5737cdb4a8",
+      "url": "https://rubygems.org/downloads/multipart-post-2.4.1.gem"
+    },
+    {
+      "path": "gems/mutex_m-0.3.0.gem",
+      "bytes": 7680,
+      "sha256": "cfcb04ac16b69c4813777022fdceda24e9f798e48092a2b817eb4c0a782b0751",
+      "url": "https://rubygems.org/downloads/mutex_m-0.3.0.gem"
+    },
+    {
+      "path": "gems/nanaimo-0.4.0.gem",
+      "bytes": 20480,
+      "sha256": "faf069551bab17f15169c1f74a1c73c220657e71b6e900919897a10d991d0723",
+      "url": "https://rubygems.org/downloads/nanaimo-0.4.0.gem"
+    },
+    {
+      "path": "gems/nap-1.2.0.gem",
+      "bytes": 10240,
+      "sha256": "fdb4fd0de5509edca600b471570d00ce90745c9c06dc7d877efb513401953051",
+      "url": "https://rubygems.org/downloads/nap-1.2.0.gem"
+    },
+    {
+      "path": "gems/naturally-2.4.0.gem",
+      "bytes": 11776,
+      "sha256": "1efb89b861a39dd8cf625c1ecfee739a201fdaf2b203bf7ce275205aa918924d",
+      "url": "https://rubygems.org/downloads/naturally-2.4.0.gem"
+    },
+    {
+      "path": "gems/net-http-0.11.1.gem",
+      "bytes": 87040,
+      "sha256": "2d9b4c8547220c22943efa35447b324a8f84151a98a15159ff62f608981aac48",
+      "url": "https://rubygems.org/downloads/net-http-0.11.1.gem"
+    },
+    {
+      "path": "gems/net-protocol-0.4.0.gem",
+      "bytes": 10752,
+      "sha256": "f9f90c8c6f64794a45160bf422177a336db12809de3beeeaa26b88fcd2e8c853",
+      "url": "https://rubygems.org/downloads/net-protocol-0.4.0.gem"
+    },
+    {
+      "path": "gems/netrc-0.11.0.gem",
+      "bytes": 10752,
+      "sha256": "de1ce33da8c99ab1d97871726cba75151113f117146becbe45aa85cb3dabee3f",
+      "url": "https://rubygems.org/downloads/netrc-0.11.0.gem"
+    },
+    {
+      "path": "gems/nkf-0.3.0.gem",
+      "bytes": 198144,
+      "sha256": "357a8dbeba38b727b75930f665146546076a394a1c243faf634ff176e3588895",
+      "url": "https://rubygems.org/downloads/nkf-0.3.0.gem"
+    },
+    {
+      "path": "gems/optparse-0.8.1.gem",
+      "bytes": 42496,
+      "sha256": "42bea10d53907ccff4f080a69991441d611fbf8733b60ed1ce9ee365ce03bd1a",
+      "url": "https://rubygems.org/downloads/optparse-0.8.1.gem"
+    },
+    {
+      "path": "gems/os-1.1.4.gem",
+      "bytes": 12800,
+      "sha256": "57816d6a334e7bd6aed048f4b0308226c5fb027433b67d90a9ab435f35108d3f",
+      "url": "https://rubygems.org/downloads/os-1.1.4.gem"
+    },
+    {
+      "path": "gems/ostruct-0.6.3.gem",
+      "bytes": 12800,
+      "sha256": "95a2ed4a4bd1d190784e666b47b2d3f078e4a9efda2fccf18f84ddc6538ed912",
+      "url": "https://rubygems.org/downloads/ostruct-0.6.3.gem"
+    },
+    {
+      "path": "gems/plist-3.7.3.gem",
+      "bytes": 9728,
+      "sha256": "97b60da3572a281d3247b615648a5a05d6b143ec5c90b33bce54fb0aa283606f",
+      "url": "https://rubygems.org/downloads/plist-3.7.3.gem"
+    },
+    {
+      "path": "gems/pp-0.6.4.gem",
+      "bytes": 12288,
+      "sha256": "dfcb0fce700c41456265922884f9fe195d7fbb0674a3578e6c0f69588e82b570",
+      "url": "https://rubygems.org/downloads/pp-0.6.4.gem"
+    },
+    {
+      "path": "gems/prettyprint-0.2.1.gem",
+      "bytes": 12800,
+      "sha256": "d555d57ea6d7cf001d4774b693546a6bd88bec1e778ddffb5c60b68ceec4b7d4",
+      "url": "https://rubygems.org/downloads/prettyprint-0.2.1.gem"
+    },
+    {
+      "path": "gems/prism-2.3.0.gem",
+      "bytes": 967680,
+      "sha256": "1a12f07cfc8627ae13036759d3b02347752badaadd596a2e98b88d12f38d3ad3",
+      "url": "https://rubygems.org/downloads/prism-2.3.0.gem"
+    },
+    {
+      "path": "gems/pstore-0.3.0.gem",
+      "bytes": 15872,
+      "sha256": "97888d57cdc8b99b3587dde5e1d01fc5ca4a9124dfeb2afb84e3dd982e78f829",
+      "url": "https://rubygems.org/downloads/pstore-0.3.0.gem"
+    },
+    {
+      "path": "gems/public_suffix-4.0.7.gem",
+      "bytes": 113664,
+      "sha256": "8be161e2421f8d45b0098c042c06486789731ea93dc3a896d30554ee38b573b8",
+      "url": "https://rubygems.org/downloads/public_suffix-4.0.7.gem"
+    },
+    {
+      "path": "gems/rake-13.4.2.gem",
+      "bytes": 86528,
+      "sha256": "cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701",
+      "url": "https://rubygems.org/downloads/rake-13.4.2.gem"
+    },
+    {
+      "path": "gems/rbs-4.3.0.gem",
+      "bytes": 1352704,
+      "sha256": "b8d2b93b10b13599251ffc47545773b10856ca42be83b1339c743e28ed4c9ee0",
+      "url": "https://rubygems.org/downloads/rbs-4.3.0.gem"
+    },
+    {
+      "path": "gems/rdoc-8.1.0.gem",
+      "bytes": 738816,
+      "sha256": "befc37880a5cfd36dcb176c748b5fd5ee39dd3536a75e81824e4972ce230f60a",
+      "url": "https://rubygems.org/downloads/rdoc-8.1.0.gem"
+    },
+    {
+      "path": "gems/reline-0.8.0.gem",
+      "bytes": 50688,
+      "sha256": "20788797551cb692dfb7a6b7e2b7e4de8560f31ba96c13582b359c5851f59837",
+      "url": "https://rubygems.org/downloads/reline-0.8.0.gem"
+    },
+    {
+      "path": "gems/representable-3.4.0.gem",
+      "bytes": 34304,
+      "sha256": "aa6d0ff190f76813ef8f629110333bc4aae68e6b985a0e850d2bc6d7a7f812fe",
+      "url": "https://rubygems.org/downloads/representable-3.4.0.gem"
+    },
+    {
+      "path": "gems/retriable-5.0.2.gem",
+      "bytes": 27648,
+      "sha256": "0296af0a670ad134c6bed6b7c764a1ef8fc145ee3640328c1f7ecbece5dc1449",
+      "url": "https://rubygems.org/downloads/retriable-5.0.2.gem"
+    },
+    {
+      "path": "gems/rexml-3.5.1.gem",
+      "bytes": 115712,
+      "sha256": "4403168ff667e7506ed1f325a5ac4da95ba674fd340c578635337ef84571c4fc",
+      "url": "https://rubygems.org/downloads/rexml-3.5.1.gem"
+    },
+    {
+      "path": "gems/rouge-3.28.0.gem",
+      "bytes": 507904,
+      "sha256": "0d6de482c7624000d92697772ab14e48dca35629f8ddf3f4b21c99183fd70e20",
+      "url": "https://rubygems.org/downloads/rouge-3.28.0.gem"
+    },
+    {
+      "path": "gems/ruby-macho-4.1.0.gem",
+      "bytes": 38400,
+      "sha256": "23dab37f7de0fe1e14f3bfa73bebc423ae8cd1d4fdb3e5585abc45a841eca920",
+      "url": "https://rubygems.org/downloads/ruby-macho-4.1.0.gem"
+    },
+    {
+      "path": "gems/rubyzip-3.9.0.gem",
+      "bytes": 72192,
+      "sha256": "e5087dd0f4604ae37a55b09b6f9fdc88b276e7c8fe057137591693da5639bf90",
+      "url": "https://rubygems.org/downloads/rubyzip-3.9.0.gem"
+    },
+    {
+      "path": "gems/securerandom-0.4.1.gem",
+      "bytes": 7168,
+      "sha256": "cc5193d414a4341b6e225f0cb4446aceca8e50d5e1888743fac16987638ea0b1",
+      "url": "https://rubygems.org/downloads/securerandom-0.4.1.gem"
+    },
+    {
+      "path": "gems/security-0.4.0.gem",
+      "bytes": 13312,
+      "sha256": "fd3fdbd2e50e45616082dbeec0bf0813b1134b2420a034ad35c3af2807f3fdbc",
+      "url": "https://rubygems.org/downloads/security-0.4.0.gem"
+    },
+    {
+      "path": "gems/signet-0.22.6.gem",
+      "bytes": 39424,
+      "sha256": "7cb7dec9f3f66bd409483cea3fe1dd46def42b19425c8bee0eb73cec72fddcc9",
+      "url": "https://rubygems.org/downloads/signet-0.22.6.gem"
+    },
+    {
+      "path": "gems/simctl-1.6.10.gem",
+      "bytes": 29184,
+      "sha256": "b99077f4d13ad81eace9f86bf5ba4df1b0b893a4d1b368bd3ed59b5b27f9236b",
+      "url": "https://rubygems.org/downloads/simctl-1.6.10.gem"
+    },
+    {
+      "path": "gems/terminal-notifier-3.1.0.gem",
+      "bytes": 400896,
+      "sha256": "073609e9da7bb60176ffadda903c8d9231fcdf18ffa7074dc9478b63fe25c69c",
+      "url": "https://rubygems.org/downloads/terminal-notifier-3.1.0.gem"
+    },
+    {
+      "path": "gems/terminal-table-4.1.0.gem",
+      "bytes": 22528,
+      "sha256": "420b206116f1c8c68719814100ed760c57c61e12ae250f973a904b55f45c3266",
+      "url": "https://rubygems.org/downloads/terminal-table-4.1.0.gem"
+    },
+    {
+      "path": "gems/timeout-0.6.1.gem",
+      "bytes": 10752,
+      "sha256": "78f57368a7e7bbadec56971f78a3f5ecbcfb59b7fcbb0a3ed6ddc08a5094accb",
+      "url": "https://rubygems.org/downloads/timeout-0.6.1.gem"
+    },
+    {
+      "path": "gems/trailblazer-option-0.1.2.gem",
+      "bytes": 9728,
+      "sha256": "20e4f12ea4e1f718c8007e7944ca21a329eee4eed9e0fa5dde6e8ad8ac4344a3",
+      "url": "https://rubygems.org/downloads/trailblazer-option-0.1.2.gem"
+    },
+    {
+      "path": "gems/tsort-0.2.0.gem",
+      "bytes": 10240,
+      "sha256": "9650a793f6859a43b6641671278f79cfead60ac714148aabe4e3f0060480089f",
+      "url": "https://rubygems.org/downloads/tsort-0.2.0.gem"
+    },
+    {
+      "path": "gems/tty-cursor-0.7.1.gem",
+      "bytes": 9728,
+      "sha256": "79534185e6a777888d88628b14b6a1fdf5154a603f285f80b1753e1908e0bf48",
+      "url": "https://rubygems.org/downloads/tty-cursor-0.7.1.gem"
+    },
+    {
+      "path": "gems/tty-screen-0.8.2.gem",
+      "bytes": 11264,
+      "sha256": "c090652115beae764336c28802d633f204fb84da93c6a968aa5d8e319e819b50",
+      "url": "https://rubygems.org/downloads/tty-screen-0.8.2.gem"
+    },
+    {
+      "path": "gems/tty-spinner-0.9.3.gem",
+      "bytes": 17408,
+      "sha256": "0e036f047b4ffb61f2aa45f5a770ec00b4d04130531558a94bfc5b192b570542",
+      "url": "https://rubygems.org/downloads/tty-spinner-0.9.3.gem"
+    },
+    {
+      "path": "gems/typhoeus-1.8.0.gem",
+      "bytes": 57344,
+      "sha256": "c196d607908bc3350a191af673c24cf3ce6052c5ab0f6d485e55b3b36a28b421",
+      "url": "https://rubygems.org/downloads/typhoeus-1.8.0.gem"
+    },
+    {
+      "path": "gems/tzinfo-2.0.6.gem",
+      "bytes": 79360,
+      "sha256": "8daf828cc77bcf7d63b0e3bdb6caa47e2272dcfaf4fbfe46f8c3a9df087a829b",
+      "url": "https://rubygems.org/downloads/tzinfo-2.0.6.gem"
+    },
+    {
+      "path": "gems/uber-0.1.0.gem",
+      "bytes": 14848,
+      "sha256": "5beeb407ff807b5db994f82fa9ee07cfceaa561dad8af20be880bc67eba935dc",
+      "url": "https://rubygems.org/downloads/uber-0.1.0.gem"
+    },
+    {
+      "path": "gems/unicode-display_width-3.3.0.gem",
+      "bytes": 18432,
+      "sha256": "4b7aa66a4b11db50f6f7e98411215cd0dd10eaecb665d36eec5bcacb3fa0b613",
+      "url": "https://rubygems.org/downloads/unicode-display_width-3.3.0.gem"
+    },
+    {
+      "path": "gems/unicode-emoji-4.3.0.gem",
+      "bytes": 170496,
+      "sha256": "11c02fa73290378c066bb0562cd4c87d8e1b706fbbe0059ca12746a4244de8ce",
+      "url": "https://rubygems.org/downloads/unicode-emoji-4.3.0.gem"
+    },
+    {
+      "path": "gems/uri-1.1.4.gem",
+      "bytes": 38400,
+      "sha256": "06e7fcaad4d0798128e6e083cd41f73fcfcc2e287b69bbcdabd8a61b01dc5099",
+      "url": "https://rubygems.org/downloads/uri-1.1.4.gem"
+    },
+    {
+      "path": "gems/word_wrap-1.0.0.gem",
+      "bytes": 9216,
+      "sha256": "f556d4224c812e371000f12a6ee8102e0daa724a314c3f246afaad76d82accc7",
+      "url": "https://rubygems.org/downloads/word_wrap-1.0.0.gem"
+    },
+    {
+      "path": "gems/xcodeproj-1.28.1.gem",
+      "bytes": 83968,
+      "sha256": "6f12670f00739d9817ca27ac89d6ef01cc86050e22a0bc08a3131487e5b5cddc",
+      "url": "https://rubygems.org/downloads/xcodeproj-1.28.1.gem"
+    },
+    {
+      "path": "gems/xcpretty-0.4.1.gem",
+      "bytes": 399872,
+      "sha256": "b14c50e721f6589ee3d6f5353e2c2cfcd8541fa1ea16d6c602807dd7327f3892",
+      "url": "https://rubygems.org/downloads/xcpretty-0.4.1.gem"
+    },
+    {
+      "path": "gems/xcpretty-travis-formatter-1.0.1.gem",
+      "bytes": 6656,
+      "sha256": "aacc332f17cb7b2cba222994e2adc74223db88724fe76341483ad3098e232f93",
+      "url": "https://rubygems.org/downloads/xcpretty-travis-formatter-1.0.1.gem"
+    },
+    {
+      "path": "tuist.zip",
+      "bytes": 73642556,
+      "sha256": "aa15f43e635d5cdf0f0f5df818b798ccb29cf2f589b8b9ae96b527ce9a426da4",
+      "url": "https://github.com/tuist/tuist/releases/download/4.220.1/tuist.zip"
+    },
+    {
+      "path": "dart-sdk.zip",
+      "bytes": 236772141,
+      "sha256": "46097d7156fd11a5901798478d3e74df473cde86289ad50160f9c57fea6162c7",
+      "url": "https://storage.googleapis.com/download/storage/v1/b/flutter_infra_release/o/flutter%2F9cd60c2018612c4602571f959abc20236181c996%2Fdart-sdk-darwin-arm64.zip?generation=1797378986841367&alt=media"
+    }
+  ],
+  "androidMetadataSHA256": "0aba06039c6555cf20e276b79e13241287ca2f2fe9edb7a0ab00e532a96d5bae"
+}

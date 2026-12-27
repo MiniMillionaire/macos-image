@@ -293,9 +293,7 @@ def main():
     if os.geteuid() != 0:
         raise SystemExit("root is required")
     username = os.environ["GUEST_USERNAME"]
-    version = os.environ["XCODE_VERSION"]
     roots = [
-        Path(f"/Applications/Xcode_{version}.app"),
         Path("/opt/homebrew"),
         Path(f"/Users/{username}/flutter"),
         Path(f"/Users/{username}/android-sdk"),
@@ -330,6 +328,7 @@ def main():
     if x86_only:
         raise SystemExit(f"x86-only files remain: {x86_only[0]['paths'][0]}")
     result = {
+        "preservesXcodeBundle": True,
         "changed": changed,
         "removed": removed,
         "before_allocated": before,

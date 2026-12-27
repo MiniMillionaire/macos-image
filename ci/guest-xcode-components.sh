@@ -46,7 +46,7 @@ download() {
     sleep "$((attempt * 30))"
   done
 }
-while IFS=$'\t' read -r platform runtime_build identifier; do
+while IFS=$'\t' read -r -u 3 platform runtime_build identifier; do
   if jq -e --slurpfile remove "$work/remove.json" --arg identifier "$identifier" --arg build "$runtime_build" '
     [.[] | select((.runtimeIdentifier == $identifier or (.runtimeIdentifier | startswith($identifier + "-"))) and .build == $build and .state == "Ready" and .kind != "Legacy Download") |
       .identifier as $id | select(all($remove[0][]; .identifier != $id))] | length == 1
@@ -54,23 +54,30 @@ while IFS=$'\t' read -r platform runtime_build identifier; do
     printf 'Runtime already installed: %s %s\n' "$platform" "$runtime_build"
     continue
   fi
+  if [[ -f "$work/tools.json" ]]; then
+    printf 'Prepared runtime is unavailable: %s %s. Refusing a replacement download.\n' "$platform" "$runtime_build" >&2
+    exit 1
+  fi
   download -downloadPlatform "$platform" -buildVersion "$runtime_build" -architectureVariant arm64
-done < <(jq -r '.runtimes[] | [.platform,.build,
+done 3< <(jq -r '.runtimes[] | [.platform,.build,
   ("com.apple.CoreSimulator.SimRuntime." + (if .platform == "visionOS" then "xrOS" else .platform end) +
    "-" + (.version | gsub("\\."; "-")))] | @tsv' "$requirements")
 metal_build=$(jq -r '.metalToolchainBuild // ""' "$requirements")
-while IFS= read -r component; do
+while IFS= read -r -u 3 component; do
   requested_build=
   if [[ "$component" == MetalToolchain ]]; then requested_build=$metal_build; fi
   if xcodebuild -showComponent "$component" -json > "$work/component.json" &&
     jq -e --arg build "$requested_build" '.status == "installed" and ($build == "" or .buildVersion == $build)' "$work/component.json" >/dev/null; then
     printf 'Component already installed: %s\n' "$component"
+  elif [[ -f "$work/tools.json" ]]; then
+    printf 'Prepared component is unavailable: %s. Refusing a replacement download.\n' "$component" >&2
+    exit 1
   elif [[ -n "$requested_build" ]]; then
     download -downloadComponent "$component" -buildVersion "$requested_build"
   else
     download -downloadComponent "$component"
   fi
-done < <(jq -r '.components[]' "$configuration")
+done 3< <(jq -r '.components[]' "$configuration")
 xcrun simctl runtime dyld_shared_cache update --all
 ready=false
 for attempt in {1..60}; do

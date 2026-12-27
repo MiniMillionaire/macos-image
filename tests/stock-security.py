@@ -37,13 +37,18 @@ class SimulatorRegistrationTests(unittest.TestCase):
         finalizer = load("simulator_finalizer", "scripts/guest/finalize-simulator-runtimes.py")
         expected = {"24C64": {"platform": "iOS", "version": "27.3"}}
         current = dict(build="24C64", version="27.3", identifier="new", state="Ready", deletable=True,
-                       kind="Patchable Cryptex Disk Image", path="/asset", platformIdentifier="com.apple.platform.iphonesimulator",
+                       kind="Patchable Cryptex Disk Image", path="/System/Library/AssetsV2/runtime.asset/AssetData",
+                       platformIdentifier="com.apple.platform.iphonesimulator",
                        runtimeIdentifier="com.apple.CoreSimulator.SimRuntime.iOS-27-3")
         old = dict(current, identifier="old", state="Unusable")
         self.assertEqual(finalizer.registrations([current, old], expected), ([current], ["old"]))
         self.assertEqual(finalizer.registrations([current], expected), ([current], []))
         for key, value in (("state", "Ready"), ("state", "Copying"), ("path", "/other"), ("deletable", False)):
             self.assertEqual(finalizer.registrations([current, dict(old, **{key: value})], expected), ([], []))
+        standalone = dict(current, path="/Library/Developer/CoreSimulator/Cryptex/Images/runtime")
+        self.assertEqual(finalizer.registrations([standalone], expected), ([standalone], []))
+        self.assertEqual(finalizer.registrations([standalone, dict(standalone, identifier="old", state="Unusable")],
+                                               expected), ([], []))
 
 
 class PairedRecoveryTests(unittest.TestCase):

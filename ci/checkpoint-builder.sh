@@ -4,7 +4,7 @@ umask 077
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 validate_request() {
   if [[ "$1" == 26.7.5 ]]; then
-    case "$2" in shrink|native-finalize|inspect-privacy) return 0 ;; *) return 1 ;; esac
+    case "$2" in shrink|native-finalize|inspect-privacy|xcode-grow|xcode-slim) return 0 ;; *) return 1 ;; esac
   fi
   case "$1" in 26.6|26.6.1) ;; *) return 1 ;; esac
   case "$2" in bootstrap|bottles|shrink|restore-stock-policy|xcode-grow|xcode-slim) ;; *) return 1 ;; esac

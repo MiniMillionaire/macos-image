@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "runtimeInstallation": "managed",
   "diskBytes": 160000000000,
   "formulae": [
     "carthage",

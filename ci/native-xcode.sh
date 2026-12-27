@@ -84,7 +84,20 @@ version=$(jq -er .version "$xcode")
 runtime_cache="$IMAGE_CACHE_ROOT/simulator-exports"
 runtime_workspace="$work/runtime-transfer"
 /bin/bash "$root/ci/native-runtime-cache.sh" "$requirements" "$runtime_cache" "$runtime_workspace"
+tool_workspace=
+if [[ -f "$configuration/native-tools-$XCODE_VERSION.json" ]]; then
+  tool_workspace=${NATIVE_TOOL_INPUTS:-$work/tool-inputs}
+  tool_args=(--artifact "$work/bin/image-artifact")
+  if [[ -n ${NATIVE_TOOL_INPUTS:-} ]]; then
+    tool_args=(--verify)
+  elif [[ -n ${NATIVE_TOOL_INPUT_REUSE:-} ]]; then
+    tool_args+=(--reuse "$NATIVE_TOOL_INPUT_REUSE")
+  fi
+  python3 "$root/ci/prepare-native-tools.py" "$configuration/native-tools-$XCODE_VERSION.json" \
+    "$tool_workspace" "${tool_args[@]}" > "$evidence/native-tools-inputs.json"
+fi
 args=(-var "runtime_cache_workspace=$runtime_workspace" -var vm_name=candidate -var disk_size_gb=220 -var "xcode_version=$version" -var "xcode_archive=$archive"
+  -var "tool_inputs_workspace=$tool_workspace"
   -var guest_username=admin -var guest_password=admin -var "runtime_requirements=$(cat "$requirements")"
   -var "xcode_components=$(jq -c .components "$xcode")" -var "xcode_platforms=$(jq -c .platforms "$xcode")"
   -var "xcode_excluded_platforms=$(jq -c '["iOS","watchOS","tvOS","visionOS"] - .platforms' "$xcode")" -var xcode_platform_architecture=arm64)

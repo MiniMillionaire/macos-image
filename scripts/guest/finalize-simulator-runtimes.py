@@ -28,8 +28,9 @@ def registrations(images, expected):
         for other in group:
             if other == current:
                 continue
-            same_asset = all(current.get(key) and current[key] == other.get(key)
-                             for key in ("path", "kind", "runtimeIdentifier", "platformIdentifier"))
+            same_asset = current.get("path", "").startswith("/System/Library/AssetsV2/") and all(
+                current.get(key) and current[key] == other.get(key)
+                for key in ("path", "kind", "runtimeIdentifier", "platformIdentifier"))
             if not (same_asset and other["state"] == "Unusable" and other["deletable"] is True):
                 return [], []
             superseded.append(other["identifier"])
@@ -69,7 +70,7 @@ def main():
                               "retiredRegistrations": retired, "runtimes": [{k: image[k] for k in fields} for image in ready]}))
             return
         time.sleep(5)
-    raise RuntimeError("Simulator registrations did not stabilize after the guest SIP change")
+    raise RuntimeError("Simulator registrations did not stabilize")
 
 
 if __name__ == "__main__":

@@ -130,6 +130,10 @@ scp "${options[@]}" "$root/ci/xcode-runtime-removals.jq" \
 if [[ ${NATIVE_XCODE_CONSTRUCTION:-false} == true ]]; then
   scp "${options[@]}" "$root/ci/construction/record-installed-xcode.py" \
     "admin@$ip:/private/tmp/macos-image-components/record-installed-xcode.py"
+  tools="$root/config/miso/$profile_id/native-tools-$(jq -er .version "$configuration").json"
+  if [[ -f "$tools" ]]; then
+    scp "${options[@]}" "$tools" "admin@$ip:/private/tmp/macos-image-components/tools.json"
+  fi
 fi
 result=0
 remote '/usr/bin/perl -e '\''alarm 10800; exec @ARGV'\'' /bin/bash -s' \
