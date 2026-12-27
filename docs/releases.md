@@ -80,6 +80,9 @@ software from the protected 26.6.1 Base, preserving stock protections. Its nativ
 file identities are checked before reuse. Native Full and Slim retain the
 complete Apple-signed Xcode application and all nine SDKs; the selected simulator
 runtimes differ by flavor.
+The 26.7.5 profile installs the exact simulator builds through Xcode's managed
+MobileAsset downloads. Directory imports did not retain usable mounts across
+cold boots on this release. Metal continues to use its verified native export.
 Both native routes apply the declared image system policy to a separate parent
 clone before its first boot, renewing the inherited Gatekeeper rearm timestamp.
 

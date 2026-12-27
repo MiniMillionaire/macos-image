@@ -59,9 +59,13 @@ runtime_export() (
 install_runtime() {
   local platform=$1 build=$2 package
   local directory="/Volumes/My Shared Files/RuntimeInputs/$platform-$build"
+  if [[ $(jq -r '.runtimeInstallation // "cached-import"' /tmp/native-xcode-inputs.json) == managed ]]; then
+    download_runtime -downloadPlatform "$platform" -buildVersion "$build" </dev/null
+    return
+  fi
   if [[ ${XCODE_RUNTIME_CACHE:-false} == true && -d "$directory" ]]; then
     package=$(runtime_export "$directory") || return 1
-    sudo -n xcrun simctl runtime add "$package" </dev/null
+    sudo -n xcodebuild -importPlatform "$package" </dev/null
   else
     download_runtime -downloadPlatform "$platform" -buildVersion "$build"
   fi

@@ -46,6 +46,10 @@ done
 metal=MetalToolchain-27B47/MetalToolchain-27B47.exportedBundle
 cmp "$fixture/full/$metal/Restore/toolchain.dmg" "$fixture/slim/$metal/Restore/toolchain.dmg"
 [[ $(wc -l < "$fixture/downloads") -eq 3 ]]
+jq '.runtimeInstallation = "managed"' "$req" > "$fixture/managed-requirements.json"
+/bin/bash "$root/ci/native-runtime-cache.sh" "$fixture/managed-requirements.json" "$fixture/cache" "$fixture/managed"
+[[ ! -e "$fixture/managed/$std" && ! -e "$fixture/managed/$duo" && -d "$fixture/managed/$metal" ]]
+[[ $(wc -l < "$fixture/downloads") -eq 3 ]]
 plutil -replace buildUpdateVersion -string 27B46 "$fixture/cache/$metal/ExportMetadata.plist"
 if prepare wrong-metal; then exit 1; fi
 plutil -replace buildUpdateVersion -string 27B47 "$fixture/cache/$metal/ExportMetadata.plist"
