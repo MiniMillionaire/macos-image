@@ -30,7 +30,7 @@ minimum=$(plutil -extract min raw - <<<"$limits")
 target=$(( (minimum + 8589934592 + 9999999999) / 10000000000 * 10000000000 ))
 expected=$(( (target + 4095) / 4096 * 4096 ))
 (( expected <= before )) || fail 'Image cannot retain the required free-space reserve without growing.'
-perl -e 'alarm 600; exec @ARGV' diskutil image resize --size "$target" "$disk"
+perl -e 'alarm 1800; exec @ARGV' diskutil image resize --size "$expected" "$disk"
 after=$(stat -f %z "$disk")
 (( after == expected )) || fail 'Disk resize did not produce the required capacity.'
 temporary=$(mktemp "${receipt}.XXXXXX")
