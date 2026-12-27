@@ -24,7 +24,8 @@ clone_published_parent() {
   for receipt in "$HOME"/.local/share/macos-image/publications/*/publication.json; do
     [[ -f "$receipt" && ! -L "$receipt" ]] || continue
     jq -e --arg reference "$reference" '.reference == $reference and .status == "published" and
-      .anonymousManifestVerified == true and .anonymousConfigVerified == true and .acceptance.variant == "base"' \
+      .anonymousManifestVerified == true and .anonymousConfigVerified == true and
+      (.acceptance.variant == "base" or .acceptance.variant == "vanilla")' \
       "$receipt" >/dev/null || continue
     directory=${receipt%/*}
     [[ -f "$directory/source-directory.txt" && -f "$directory/source-state.txt" ]] || continue

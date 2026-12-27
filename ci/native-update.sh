@@ -6,6 +6,11 @@ source "$root/ci/image-storage.sh"
 source "$root/ci/offline-profile.sh"
 image_storage_paths
 profile="$root/config/miso/$IMAGE_PROFILE/profile.json"
+if [[ "$TARGET_VARIANT" == base ]] && jq -e '.baseConstruction == "accepted-software-layer"' "$profile" >/dev/null; then
+  image_storage_require_directory "$IMAGE_BUILD_WORKSPACE"
+  image_storage_require_directory "$IMAGE_CACHE_ROOT/native-parents"
+  exec /usr/bin/python3 "$root/ci/native-base-software.py" "$profile" "$IMAGE_BUILD_WORKSPACE" "$IMAGE_CACHE_ROOT/native-parents"
+fi
 configuration=$(jq -er '.updateProfile | select(test("^[a-z0-9][a-z0-9.-]*[.]env$"))' "$profile")
 # shellcheck source=/dev/null
 source "$root/config/$configuration"

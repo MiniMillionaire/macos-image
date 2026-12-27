@@ -77,6 +77,15 @@ def validate_native_base(directory, config, target, publication, evidence):
                                                                fingerprintsSHA256=expected)}
 
 
+def upgrade_parent_reference(config, profile, parent):
+    update_name = profile["updateProfile"]
+    require(re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.env", update_name), "Invalid upgrade configuration")
+    update = (config.parents[1] / update_name).read_text()
+    pins = re.findall(r"^UPDATE_BASE_DIGEST=(sha256:[a-f0-9]{64})$", update, re.MULTILINE)
+    require(len(pins) == 1, "Missing software parent pin")
+    return parent["repository"] + "-base@" + pins[0]
+
+
 def validate_upgraded_base(directory, config, profile, publication, evidence):
     target = profile["target"]
     require(evidence["schemaVersion"] == 1 and evidence["target"] == target and
@@ -92,12 +101,7 @@ def validate_upgraded_base(directory, config, profile, publication, evidence):
             parent["target"] == evidence["parentTarget"] and
             tuple(map(int, target["version"].split("."))) > tuple(map(int, parent["target"]["version"].split("."))),
             "Wrong protected upgrade parent")
-    update_name = profile["updateProfile"]
-    require(re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.env", update_name), "Invalid upgrade configuration")
-    update = (config.parents[1] / update_name).read_text()
-    pins = re.findall(r"^UPDATE_BASE_DIGEST=(sha256:[a-f0-9]{64})$", update, re.MULTILINE)
-    require(len(pins) == 1 and evidence["parentReference"] == parent["repository"] + "-base@" + pins[0],
-            "Unbound upgrade parent")
+    require(evidence["parentReference"] == upgrade_parent_reference(config, profile, parent), "Unbound upgrade parent")
     require(digest(evidence["parentConfigurationSHA256"]) and digest(evidence["certificateTrustSHA256"]),
             "Missing upgrade evidence digests")
     configuration = read(directory / "parent-configuration.json", evidence["parentConfigurationSHA256"])
@@ -106,6 +110,13 @@ def validate_upgraded_base(directory, config, profile, publication, evidence):
             all(labels.get("dev.macos-image." + key) == value for key, value in {
                 "version": parent["target"]["version"], "build": parent["target"]["build"],
                 "variant": "base", "base-security-profile": PROFILE}.items()), "Wrong parent configuration")
+    trust = validate_installed_trust(directory, config, target, evidence)
+    return {"baseSecurityProfile": PROFILE, "constructionSHA256": publication["constructionSHA256"],
+            "construction": evidence, "certificateTrust": trust}
+
+
+def validate_installed_trust(directory, config, target, evidence):
+    require(digest(evidence["certificateTrustSHA256"]), "Missing installed trust digest")
     trust = read(directory / "native-certificate-trust.json", evidence["certificateTrustSHA256"])
     uuid.UUID(trust["bootSession"])
     profile_pins = stock_ca.profile_pins(config)
@@ -118,9 +129,53 @@ def validate_upgraded_base(directory, config, profile, publication, evidence):
             trust["fingerprintsSHA256"] == expected and trust["pythonDefaultMatches"] is True and
             trust["appleRoots"] == official["selected_count"] == 156 and trust["rootCount"] == 188 and
             digest(trust["bundleSHA256"]), "Unexpected upgraded CA bundle")
+    return dict(profile_pins, bundleSHA256=trust["bundleSHA256"], fingerprintsSHA256=expected)
+
+
+def validate_software_base(directory, config, profile, publication, evidence):
+    target = profile["target"]
+    require(evidence["schemaVersion"] == 1 and evidence["target"] == target and
+            evidence["variant"] == "base" and evidence["stage"] == "native-software-layer" and
+            evidence["baseSecurityProfile"] == PROFILE and evidence["method"] == "accepted-software-layer" and
+            all(evidence[key] is True for key in ("vmStarted", "finalStopped", "parentUnchanged",
+                "softwareParentUnchanged", "preservedBaseTools")), "Invalid Base software construction")
+    name = profile["updateBaseProfile"]
+    require(re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", name), "Invalid software parent profile")
+    parent = read(config.parent / name / "profile.json")
+    require(parent["baseSecurityProfile"] == PROFILE and parent["repository"] == profile["repository"] and
+            parent["target"] == evidence["softwareParentTarget"] and
+            parent["target"]["version"].split(".")[0] == target["version"].split(".")[0], "Wrong software parent")
+    require(evidence["parentReference"] == profile["nativeVanilla"] and
+            re.fullmatch(re.escape(profile["repository"] + "-vanilla@sha256:") + "[a-f0-9]{64}", evidence["parentReference"]) and
+            evidence["softwareParentReference"] == upgrade_parent_reference(config, profile, parent) and
+            re.fullmatch(re.escape(parent["repository"] + "-base@sha256:") + "[a-f0-9]{64}", evidence["softwareParentReference"]),
+            "Unbound software construction parents")
+    for kind, expected, variant in (("system", target, "vanilla"), ("software", parent["target"], "base")):
+        sha = evidence[kind + "ParentConfigurationSHA256"]
+        require(digest(sha), "Missing parent configuration digest")
+        configuration = read(directory / (kind + "-parent-configuration.json"), sha)
+        labels = configuration["config"]["Labels"]
+        require(configuration["architecture"] == "arm64" and configuration["os"] == "darwin" and
+                all(labels.get("dev.macos-image." + key) == value for key, value in {
+                    "version": expected["version"], "build": expected["build"], "variant": variant}.items()),
+                "Wrong software construction parent configuration")
+        if kind == "software":
+            require(labels.get("dev.macos-image.base-security-profile") == PROFILE, "Unprotected software parent")
+    for key in ("softwareInstallationSHA256", "softwareConfigurationSHA256"):
+        require(digest(evidence[key]), "Missing software installation digest")
+    installed = read(directory / "software-installation.json", evidence["softwareInstallationSHA256"])
+    configured = read(directory / "software-configuration.json", evidence["softwareConfigurationSHA256"])
+    require(installed["method"] == "accepted-base-software" and installed["transfer"] == "native-tar-over-ssh" and
+            installed["sourceReadOnly"] is True and installed["archiveExit"] == installed["extractionExit"] == 0 and
+            installed["target"] == configured["target"] == target and installed["sourceTarget"] == parent["target"] and
+            installed["homebrewRevision"] == configured["homebrewRevision"] == profile["homebrewCommit"] and
+            configured["configured"] is True and configured["sipEnabled"] is True and
+            configured["authenticatedRootEnabled"] is True and configured["ruby"] == "4.0.10" and
+            configured["rubygems"] == "4.0.20" and configured["python"] == "3.15.3", "Unverified Base software")
+    require(installed["paths"] == read(config.parent / "base-software-paths.json"), "Unexpected software paths")
+    trust = validate_installed_trust(directory, config, target, evidence)
     return {"baseSecurityProfile": PROFILE, "constructionSHA256": publication["constructionSHA256"],
-            "construction": evidence, "certificateTrust": dict(profile_pins, bundleSHA256=trust["bundleSHA256"],
-                                                               fingerprintsSHA256=expected)}
+            "construction": evidence, "certificateTrust": trust}
 
 
 def validate(directory, profile, variant):
@@ -146,6 +201,8 @@ def validate(directory, profile, variant):
 
     require(variant == "base" and digest(publication["constructionSHA256"]), "Missing Base construction digest")
     evidence = read(directory / "construction.json", publication["constructionSHA256"])
+    if profile.get("baseConstruction") == "accepted-software-layer":
+        return validate_software_base(directory, config, profile, publication, evidence)
     if profile.get("updateBaseProfile") is not None:
         return validate_upgraded_base(directory, config, profile, publication, evidence)
     if native:

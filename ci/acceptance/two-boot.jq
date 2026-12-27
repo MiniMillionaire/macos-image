@@ -53,10 +53,17 @@ def stock_security:
     .construction.baseSecurityProfile == .baseSecurityProfile and
     .construction.finalStopped == true and
     (if .target == {version:"26.7.5",build:"25G450"} then
-       .construction.stage == "native-upgrade" and .construction.method == "installer" and
        .construction.vmStarted == true and .construction.parentUnchanged == true and .construction.preservedBaseTools == true and
-       (.construction.parentReference | test("^ghcr[.]io/minimillionaire/macos-tahoe-base@sha256:[a-f0-9]{64}$")) and
-       (.construction.parentConfigurationSHA256 | sha) and (.construction.certificateTrustSHA256 | sha)
+       (.construction.certificateTrustSHA256 | sha) and
+       (if .construction.stage == "native-software-layer" then
+         .construction.method == "accepted-software-layer" and .construction.softwareParentUnchanged == true and
+         (.construction.parentReference | test("^ghcr[.]io/minimillionaire/macos-tahoe-vanilla@sha256:[a-f0-9]{64}$")) and
+         (.construction.softwareParentReference | test("^ghcr[.]io/minimillionaire/macos-tahoe-base@sha256:[a-f0-9]{64}$")) and
+         ([.construction.systemParentConfigurationSHA256,.construction.softwareParentConfigurationSHA256,
+           .construction.softwareInstallationSHA256,.construction.softwareConfigurationSHA256] | all(.[]; sha))
+        else .construction.stage == "native-upgrade" and .construction.method == "installer" and
+         (.construction.parentReference | test("^ghcr[.]io/minimillionaire/macos-tahoe-base@sha256:[a-f0-9]{64}$")) and
+         (.construction.parentConfigurationSHA256 | sha) end)
      else .construction.stage == "base-final" and
        (if $native then .construction.vmStarted == false and (.construction.buildJournalSHA256 | sha) and (.construction.recipeSHA256 | sha)
         else .construction.vmStarted == true and (.construction.source.applicationCheckpointSHA256 | sha) and (.construction.certificateInputsSHA256 | sha) end) and

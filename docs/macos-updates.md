@@ -86,6 +86,29 @@ construction profile. Publish the accepted files with the `local_publication`
 input of `promote-offline-image.yml` after registering their acceptance and
 disk-shrink receipts.
 
+## Tahoe 26.7.5 protected Base
+
+Vanilla applies the pinned Apple installer to the configured Vanilla parent.
+The protected Base starts from the accepted26.7.5 Vanilla digest and copies
+only the software paths in `config/miso/base-software-paths.json` from the
+pinned26.6.1 Base. This exception preserves SIP and Authenticated Root and
+avoids the reset loop observed after upgrading that older Base in place.
+
+`ci/native-update.sh` selects this route through `baseConstruction` in the
+profile. The source disk remains read-only; native tar streams the software
+into the target over SSH authenticated with the target's stored public key.
+Configuration verifies the pinned tool versions and refreshes trust for the
+target OS. Account databases, user Library, OS and boot files are excluded.
+The two parent digests, OCI configurations, transfer, configuration and trust
+receipts are bound to construction evidence. Local accepted publications can
+supply either parent without another image download.
+
+Construction starts an independent VM and is reported as native construction.
+Separate disposable acceptance still requires two cold boots, credential
+rotation, working tools, target trust, stock protections and no screen-recording
+pregrant. Publication uses the existing aligned shrink and local-publication
+workflow after these checks pass.
+
 ## Local investigation
 
 Run the commands below inside a disposable clone. Keep the source image stopped.

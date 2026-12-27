@@ -1,0 +1,17 @@
+[
+  "Library/Developer/CommandLineTools",
+  "opt/homebrew",
+  "usr/local/share/gcm-core",
+  "usr/local/bin/git-credential-manager",
+  "usr/local/libexec/miso-tart-supervisor",
+  "Library/LaunchDaemons/dev.macos-image.tart-guest-daemon.plist",
+  "Library/LaunchDaemons/limit.maxfiles.plist",
+  "Library/LaunchAgents/dev.macos-image.tart-guest-agent.plist",
+  "Users/admin/.rbenv",
+  "Users/admin/.homebrew",
+  "Users/admin/.zprofile",
+  "Users/admin/.profile",
+  "Users/admin/.gitconfig",
+  "Users/admin/.ssh",
+  "Users/admin/actions-runner"
+]

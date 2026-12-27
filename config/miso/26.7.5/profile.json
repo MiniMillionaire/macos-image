@@ -7,6 +7,8 @@
   "repository": "ghcr.io/minimillionaire/macos-tahoe",
   "updateProfile": "tahoe-26.7.5.env",
   "updateBaseProfile": "26.6.1",
+  "baseConstruction": "accepted-software-layer",
+  "nativeVanilla": "ghcr.io/minimillionaire/macos-tahoe-vanilla@sha256:c2067295613d37f21d44bcd48db482ecc9e5eb9f8118ef5f410c0f9a4125b333",
   "homebrewCommit": "80d61bb6f2b3fcd63005e14c4bd5752ca7a81cf1",
   "baseSecurityProfile": "stock-protections-no-screen-recording",
   "nativeBase": "ghcr.io/minimillionaire/macos-tahoe-base:26.7.5"
