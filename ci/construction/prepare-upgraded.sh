@@ -35,6 +35,8 @@ for attempt in {1..60}; do
   sleep 1
 done
 [[ "$ready" == true ]] || exit 1
+remote 'test "$(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser)" = admin &&
+  sudo -n defaults write /Library/Preferences/com.apple.loginwindow autoLoginUserScreenLocked -bool false'
 session() {
   remote 'osascript -l JavaScript -e '\''ObjC.import("CoreGraphics"); JSON.stringify(ObjC.deepUnwrap(ObjC.castRefToObject($.CGSessionCopyCurrentDictionary())))'\''' > "$output/session.json"
 }
@@ -48,11 +50,17 @@ fi
 sleep 10
 session
 jq -e '.CGSSessionScreenIsLocked != true and .kCGSessionLoginDoneKey == true' "$output/session.json" >/dev/null
-if [[ "$variant" == base ]]; then
+if [[ "$variant" == base && ${NATIVE_UPDATE_PRESERVE_TOOLS:-false} != true ]]; then
   jq --slurpfile sources "$root/config/miso/homebrew-sources.json" \
     '. + {coreRepository:$sources[0].repositories["Homebrew/homebrew-core"]}' \
     "$root/config/miso/native-update.json" > "$output/native-update.json"
   scp "${options[@]}" "$output/native-update.json" "admin@$ip:/private/tmp/native-update.json"
   remote /bin/bash -s < "$root/ci/construction/prepare-base-metadata.sh" > "$output/homebrew.log" 2>&1
   remote 'rm /private/tmp/native-update.json'
+elif [[ "$variant" == base ]]; then
+  classification="$root/config/miso/${IMAGE_PROFILE:?}/trust-classification.json"
+  remote 'test ! -e /private/tmp/stock-trust-classification.json'
+  scp "${options[@]}" "$classification" "admin@$ip:/private/tmp/stock-trust-classification.json"
+  remote /usr/bin/python3 - < "$root/ci/acceptance/helpers/stock_trust.py" > "$output/trust.json"
+  remote 'rm /private/tmp/stock-trust-classification.json'
 fi

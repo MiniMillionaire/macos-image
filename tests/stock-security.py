@@ -237,6 +237,55 @@ class StockPolicyTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Changed receipt"):
                 construction.validate(root, profile, "base")
 
+    def test_native_upgrade_binds_parent_and_fresh_trust_evidence(self):
+        construction = load("construction", "ci/acceptance/stock-construction.py")
+        config = ROOT / "config/miso/26.7.5"
+        profile = json.loads((config / "profile.json").read_text())
+        parent = json.loads((config.parent / "26.6.1/profile.json").read_text())
+        pins = construction.stock_ca.profile_pins(config)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def save(name, value):
+                raw = json.dumps(value).encode()
+                (root / name).write_bytes(raw)
+                return hashlib.sha256(raw).hexdigest()
+
+            configuration = {"architecture": "arm64", "os": "darwin", "config": {"Labels": {
+                "dev.macos-image." + key: value for key, value in {
+                    "version": "26.6.1", "build": "25G76", "variant": "base",
+                    "base-security-profile": construction.PROFILE}.items()}}}
+            trust = {"bootSession": str(uuid.uuid4()), "classificationSHA256": pins["profileClassificationSHA256"],
+                     "fingerprintsSHA256": construction.stock_ca.trust.ROOT_SET_SHA256,
+                     "bundleSHA256": "1" * 64, "appleRoots": 156, "rootCount": 188, "pythonDefaultMatches": True}
+            evidence = {"schemaVersion": 1, "target": profile["target"], "variant": "base", "stage": "native-upgrade",
+                        "baseSecurityProfile": construction.PROFILE, "method": "installer", "vmStarted": True,
+                        "finalStopped": True, "parentUnchanged": True, "preservedBaseTools": True,
+                        "parentTarget": parent["target"],
+                        "parentReference": parent["repository"] + "-base@sha256:9dc793b2a5f012b2ca0bbd909cb43663e4af2961b3491824408723dd9b4abd2e",
+                        "parentConfigurationSHA256": save("parent-configuration.json", configuration),
+                        "certificateTrustSHA256": save("native-certificate-trust.json", trust)}
+
+            def validate(value):
+                save("publication.json", {"target": profile["target"], "variant": "base", "vmStarted": True,
+                     "runtimeVerified": False, "baseSecurityProfile": construction.PROFILE,
+                     "constructionSHA256": save("construction.json", value)})
+                return construction.validate(root, profile, "base")
+
+            self.assertEqual(validate(evidence)["certificateTrust"]["bundleSHA256"], trust["bundleSHA256"])
+            for key, value in (("vmStarted", False), ("finalStopped", False), ("parentUnchanged", False),
+                               ("preservedBaseTools", False), ("parentReference", parent["repository"] + "-base@sha256:" + "0" * 64),
+                               ("parentTarget", profile["target"])):
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    validate(dict(evidence, **{key: value}))
+            for key, value in (("pythonDefaultMatches", False), ("classificationSHA256", "0" * 64),
+                               ("fingerprintsSHA256", "0" * 64), ("rootCount", 187)):
+                changed = save("native-certificate-trust.json", dict(trust, **{key: value}))
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, "Unexpected upgraded CA"):
+                    validate(dict(evidence, certificateTrustSHA256=changed))
+            with self.assertRaisesRegex(ValueError, "Changed receipt"):
+                validate(evidence)
+
     def test_promotion_checks_both_real_sessions_and_stopped_grants(self):
         profile = "stock-protections-no-screen-recording"
         sessions = ["33b9b024-d76f-468c-b75b-2f995fe7c37a", "ed7279ce-361f-41d7-b0bb-2f9ff2be146f"]
@@ -314,6 +363,20 @@ class StockPolicyTest(unittest.TestCase):
             bad = copy.deepcopy(record)
             bad["runtime"]["spotlightBoots"][1]["bootSession"] = sessions[0]
             self.assertFalse(qualifies(bad, "xcode"))
+
+        upgraded = copy.deepcopy(record)
+        upgraded["target"] = {"version": "26.7.5", "build": "25G450"}
+        upgraded["construction"] = {"target": upgraded["target"], "baseSecurityProfile": profile,
+            "stage": "native-upgrade", "method": "installer", "vmStarted": True, "finalStopped": True,
+            "parentUnchanged": True, "preservedBaseTools": True,
+            "parentReference": "ghcr.io/minimillionaire/macos-tahoe-base@sha256:" + "8" * 64,
+            "parentConfigurationSHA256": "9" * 64, "certificateTrustSHA256": "a" * 64}
+        self.assertTrue(qualifies(upgraded))
+        for key, value in (("parentUnchanged", False), ("preservedBaseTools", False), ("vmStarted", False),
+                           ("parentConfigurationSHA256", None), ("certificateTrustSHA256", None)):
+            bad = copy.deepcopy(upgraded)
+            bad["construction"][key] = value
+            self.assertFalse(qualifies(bad))
 
         for version, build in (("27.3", "26C62"), ("27.3.1", "26C91"), ("27.4", "26D5036g")):
             native = copy.deepcopy(record)

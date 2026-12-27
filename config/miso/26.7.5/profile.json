@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "target": {
+    "version": "26.7.5",
+    "build": "25G450"
+  },
+  "repository": "ghcr.io/minimillionaire/macos-tahoe",
+  "updateProfile": "tahoe-26.7.5.env",
+  "updateBaseProfile": "26.6.1",
+  "homebrewCommit": "80d61bb6f2b3fcd63005e14c4bd5752ca7a81cf1",
+  "baseSecurityProfile": "stock-protections-no-screen-recording",
+  "nativeBase": "ghcr.io/minimillionaire/macos-tahoe-base:26.7.5"
+}

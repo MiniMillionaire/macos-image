@@ -9,7 +9,7 @@ from pathlib import Path
 import stock_ca
 
 PROFILE = "stock-protections-no-screen-recording"
-BUILDS = {"26.6": "25G72", "26.6.1": "25G76", "27.3": "26C62", "27.3.1": "26C91", "27.4": "26D5036g"}
+BUILDS = {"26.6": "25G72", "26.6.1": "25G76", "26.7.5": "25G450", "27.3": "26C62", "27.3.1": "26C91", "27.4": "26D5036g"}
 
 
 def require(condition, message):
@@ -77,6 +77,52 @@ def validate_native_base(directory, config, target, publication, evidence):
                                                                fingerprintsSHA256=expected)}
 
 
+def validate_upgraded_base(directory, config, profile, publication, evidence):
+    target = profile["target"]
+    require(evidence["schemaVersion"] == 1 and evidence["target"] == target and
+            evidence["variant"] == "base" and evidence["stage"] == "native-upgrade" and
+            evidence["baseSecurityProfile"] == PROFILE and evidence["method"] == "installer" and
+            evidence["vmStarted"] is True and evidence["finalStopped"] is True and
+            evidence["parentUnchanged"] is True and evidence["preservedBaseTools"] is True,
+            "Invalid native Base upgrade")
+    name = profile["updateBaseProfile"]
+    require(re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", name), "Invalid upgrade parent profile")
+    parent = read(config.parent / name / "profile.json")
+    require(parent["baseSecurityProfile"] == PROFILE and parent["repository"] == profile["repository"] and
+            parent["target"] == evidence["parentTarget"] and
+            tuple(map(int, target["version"].split("."))) > tuple(map(int, parent["target"]["version"].split("."))),
+            "Wrong protected upgrade parent")
+    update_name = profile["updateProfile"]
+    require(re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.env", update_name), "Invalid upgrade configuration")
+    update = (config.parents[1] / update_name).read_text()
+    pins = re.findall(r"^UPDATE_BASE_DIGEST=(sha256:[a-f0-9]{64})$", update, re.MULTILINE)
+    require(len(pins) == 1 and evidence["parentReference"] == parent["repository"] + "-base@" + pins[0],
+            "Unbound upgrade parent")
+    require(digest(evidence["parentConfigurationSHA256"]) and digest(evidence["certificateTrustSHA256"]),
+            "Missing upgrade evidence digests")
+    configuration = read(directory / "parent-configuration.json", evidence["parentConfigurationSHA256"])
+    labels = configuration["config"]["Labels"]
+    require(configuration["architecture"] == "arm64" and configuration["os"] == "darwin" and
+            all(labels.get("dev.macos-image." + key) == value for key, value in {
+                "version": parent["target"]["version"], "build": parent["target"]["build"],
+                "variant": "base", "base-security-profile": PROFILE}.items()), "Wrong parent configuration")
+    trust = read(directory / "native-certificate-trust.json", evidence["certificateTrustSHA256"])
+    uuid.UUID(trust["bootSession"])
+    profile_pins = stock_ca.profile_pins(config)
+    official = read(config / "trust-classification.json")
+    snapshot = read(config / "trust-snapshot.json")
+    require(official["target"] == snapshot["target"] == {
+                "product_version": target["version"], "product_build": target["build"]}, "Wrong target trust inputs")
+    expected = stock_ca.trust.expected_root_set(official["target"])
+    require(trust["classificationSHA256"] == profile_pins["profileClassificationSHA256"] and
+            trust["fingerprintsSHA256"] == expected and trust["pythonDefaultMatches"] is True and
+            trust["appleRoots"] == official["selected_count"] == 156 and trust["rootCount"] == 188 and
+            digest(trust["bundleSHA256"]), "Unexpected upgraded CA bundle")
+    return {"baseSecurityProfile": PROFILE, "constructionSHA256": publication["constructionSHA256"],
+            "construction": evidence, "certificateTrust": dict(profile_pins, bundleSHA256=trust["bundleSHA256"],
+                                                               fingerprintsSHA256=expected)}
+
+
 def validate(directory, profile, variant):
     target = profile["target"]
     require(BUILDS.get(target["version"]) == target["build"] and profile["baseSecurityProfile"] == PROFILE,
@@ -100,6 +146,8 @@ def validate(directory, profile, variant):
 
     require(variant == "base" and digest(publication["constructionSHA256"]), "Missing Base construction digest")
     evidence = read(directory / "construction.json", publication["constructionSHA256"])
+    if profile.get("updateBaseProfile") is not None:
+        return validate_upgraded_base(directory, config, profile, publication, evidence)
     if native:
         return validate_native_base(directory, config, target, publication, evidence)
     require(evidence["target"] == target and evidence["variant"] == "base" and

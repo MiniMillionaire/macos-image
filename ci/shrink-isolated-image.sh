@@ -5,7 +5,7 @@ root=$(cd "$(dirname "$0")/.." && pwd -P)
 version=${1:?Missing image profile}
 source=${2:?Missing stopped Tart image}
 receipt=${3:?Missing receipt}
-case "$version" in 26.6|26.6.1) ;; *) exit 1 ;; esac
+case "$version" in 26.6|26.6.1|26.7.5) ;; *) exit 1 ;; esac
 [[ $(id -u) != 0 && "$source" == /* && "$source" == "$(cd "$source" && pwd -P)" &&
    "$receipt" == /* && ! -L "$receipt" ]]
 disk="$source/disk.img"
@@ -40,7 +40,11 @@ if libc.clonefile(os.fsencode(sys.argv[1]), os.fsencode(sys.argv[2]), 0) != 0:
     error = ctypes.get_errno()
     raise OSError(error, os.strerror(error))
 PY
-/bin/bash "$job/read-only/ci/checkpoint-builder.sh" "$version" "$job" "$fixture" "$job/read-only" shrink
+if [[ "$version" == 26.7.5 ]]; then
+  /bin/bash "$job/read-only/ci/shrink-image.sh" "$job/share/image" "$job/share/disk-shrink.json" > "$job/build.log" 2>&1
+else
+  /bin/bash "$job/read-only/ci/checkpoint-builder.sh" "$version" "$job" "$fixture" "$job/read-only" shrink
+fi
 after=$(stat -f %z "$job/share/image/disk.img")
 jq -L "$root/ci" -e --argjson before "$before" --argjson after "$after" '
   include "disk-shrink"; valid_disk_shrink and .beforeBytes == $before and .afterBytes == $after

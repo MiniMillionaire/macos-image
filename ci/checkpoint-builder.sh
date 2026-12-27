@@ -3,6 +3,9 @@ set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 validate_request() {
+  if [[ "$1" == 26.7.5 ]]; then
+    case "$2" in shrink|native-finalize|inspect-privacy) return 0 ;; *) return 1 ;; esac
+  fi
   case "$1" in 26.6|26.6.1) ;; *) return 1 ;; esac
   case "$2" in bootstrap|bottles|shrink|restore-stock-policy|xcode-grow|xcode-slim) ;; *) return 1 ;; esac
 }
@@ -17,6 +20,8 @@ if [[ ${1:-} == guest ]]; then
     shrink) exec /bin/bash "$root/ci/shrink-image.sh" "$share/image" "$share/disk-shrink.json" ;;
     xcode-grow) exec /usr/bin/python3 "$root/ci/grow-tart-image.py" "$share/image/disk.img" 220000000000 ;;
     restore-stock-policy) exec /bin/bash "$root/ci/restore-stock-policy.sh" "$version" "$share" ;;
+    native-finalize) exec /bin/bash "$root/ci/native-finalize.sh" guest "$version" ;;
+    inspect-privacy) exec /usr/bin/python3 "$root/ci/acceptance/stock-privacy.py" "$share/image/disk.img" ;;
   esac
   scratch=$(mktemp -d /private/tmp/miso-bootstrap.XXXXXXXX)
   volume="$scratch/workspace"
@@ -43,7 +48,9 @@ validate_request "$version" "$operation"
 job=$(cd "${2:?Missing private job directory}" && pwd -P)
 fixture=$(cd "${3:?Missing enrolled builder fixture}/guest" && pwd -P)
 inputs=$(cd "${4:?Missing read-only inputs}" && pwd -P)
-if [[ "$operation" == shrink || "$operation" == restore-stock-policy || "$operation" == xcode-grow ]]; then
+if [[ "$operation" == native-finalize ]]; then
+  [[ -f "$job/share/tart/vms/candidate/disk.img" && ! -L "$job/share/tart/vms/candidate/disk.img" ]]
+elif [[ "$operation" == shrink || "$operation" == restore-stock-policy || "$operation" == xcode-grow || "$operation" == inspect-privacy ]]; then
   [[ -f "$job/share/image/disk.img" && ! -L "$job/share/image/disk.img" ]]
 else
   [[ -f "$job/share/workspace.sparseimage" && ! -L "$job/share/workspace.sparseimage" ]]
@@ -95,7 +102,7 @@ status=0
 "${ssh[@]}" '/bin/sync && /usr/bin/sudo -n /sbin/shutdown -h now' </dev/null > "$job/shutdown.log" 2>&1 || status=$?
 [[ "$status" == 0 || "$status" == 255 ]]
 for ((i=0;i<120;i++)); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
-! kill -0 "$pid" 2>/dev/null
+if kill -0 "$pid" 2>/dev/null; then exit 1; fi
 wait "$pid"
 pid=
 tart get bootstrap --format json | jq -e '.State == "stopped" and .Running == false' > /dev/null

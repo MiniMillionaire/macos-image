@@ -61,7 +61,7 @@ xcode_defaults() {
 base_security_profile() {
   jq -er 'if (.target == {version:"26.6",build:"25G72"} or .target == {version:"26.6.1",build:"25G76"} or
     .target == {version:"27.3",build:"26C62"} or .target == {version:"27.3.1",build:"26C91"} or
-    .target == {version:"27.4",build:"26D5036g"})
+    .target == {version:"27.4",build:"26D5036g"} or .target == {version:"26.7.5",build:"25G450"})
     then .baseSecurityProfile | select(. == "stock-protections-no-screen-recording")
     elif .baseSecurityProfile != null then error("Unsupported Base security profile")
     else "legacy" end' "$1"

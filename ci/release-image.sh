@@ -156,6 +156,10 @@ build() {
     parent=$(jq -e -c --arg digest "$PARENT_DIGEST" --arg repository "$(jq -er .repository "$profile")-base" '
       select(.baseSecurityProfile == "stock-protections-no-screen-recording" and
              .parentReference == ($repository + "@" + $digest))' "$evidence/protected-parent.json")
+  elif [[ "$TARGET_VARIANT" == base && "$method" == update ]] && jq -e .updateBaseProfile "$profile" >/dev/null; then
+    parent=$(jq -n --arg security "$(base_security_profile "$profile")" \
+      --arg sha "$(shasum -a 256 "$evidence/construction.json" | awk '{print $1}')" \
+      '{baseSecurityProfile:$security,constructionSHA256:$sha}')
   fi
   jq -n --argjson protectedParent "$parent" --argjson target "$(jq .target "$profile")" --arg profile "$IMAGE_PROFILE" \
     --argjson publication "$identity" --arg variant "$TARGET_VARIANT" --arg revision "$GITHUB_SHA" \

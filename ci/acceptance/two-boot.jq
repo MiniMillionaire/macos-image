@@ -2,7 +2,8 @@ def native_final:
   .target == {version:"27.3",build:"26C62"} or .target == {version:"27.3.1",build:"26C91"} or
   .target == {version:"27.4",build:"26D5036g"};
 def stock_target:
-  $variant != "vanilla" and (.target == {version:"26.6",build:"25G72"} or .target == {version:"26.6.1",build:"25G76"} or native_final);
+  $variant != "vanilla" and (.target == {version:"26.6",build:"25G72"} or .target == {version:"26.6.1",build:"25G76"} or
+    .target == {version:"26.7.5",build:"25G450"} or native_final);
 def checked($names): ($names - .runtime.checks | length == 0);
 def sha: type == "string" and test("^[a-f0-9]{64}$");
 def session: type == "string" and test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"; "i");
@@ -49,13 +50,19 @@ def stock_security:
     .configuredDestinations == 0 and .backupRunning == false) and
   checked(["stock-trust-1","stock-trust-2","time-machine","stock-protections-1","stock-protections-2","base-tools","bootstrap-runtime","safari-service"]) and
   (if $variant == "base" then (.constructionSHA256 | sha) and .construction.target == .target and
-    .construction.baseSecurityProfile == .baseSecurityProfile and .construction.stage == "base-final" and
+    .construction.baseSecurityProfile == .baseSecurityProfile and
     .construction.finalStopped == true and
-    (if $native then .construction.vmStarted == false and (.construction.buildJournalSHA256 | sha) and (.construction.recipeSHA256 | sha)
-     else .construction.vmStarted == true and (.construction.source.applicationCheckpointSHA256 | sha) and (.construction.certificateInputsSHA256 | sha) end) and
+    (if .target == {version:"26.7.5",build:"25G450"} then
+       .construction.stage == "native-upgrade" and .construction.method == "installer" and
+       .construction.vmStarted == true and .construction.parentUnchanged == true and .construction.preservedBaseTools == true and
+       (.construction.parentReference | test("^ghcr[.]io/minimillionaire/macos-tahoe-base@sha256:[a-f0-9]{64}$")) and
+       (.construction.parentConfigurationSHA256 | sha) and (.construction.certificateTrustSHA256 | sha)
+     else .construction.stage == "base-final" and
+       (if $native then .construction.vmStarted == false and (.construction.buildJournalSHA256 | sha) and (.construction.recipeSHA256 | sha)
+        else .construction.vmStarted == true and (.construction.source.applicationCheckpointSHA256 | sha) and (.construction.certificateInputsSHA256 | sha) end) and
+       (.construction.stages | keys == ["certificates","cleanup","security","settings"] and all(.[];sha)) end) and
     .runtime.certificateBoots[0].bundleSHA256 == .certificateTrust.bundleSHA256 and
-    .runtime.certificateBoots[0].fingerprintsSHA256 == .certificateTrust.fingerprintsSHA256 and
-    (.construction.stages | keys == ["certificates","cleanup","security","settings"] and all(.[];sha))
+    .runtime.certificateBoots[0].fingerprintsSHA256 == .certificateTrust.fingerprintsSHA256
    else (.parentReference | type == "string" and test(if $native then "^ghcr[.]io/minimillionaire/macos-golden-gate-base@sha256:[a-f0-9]{64}$" else "^ghcr[.]io/minimillionaire/macos-tahoe-base@sha256:[a-f0-9]{64}$" end)) end);
 .runtime.exitCode == 0 and .runtime.manualGuestRepair == false and
 (.runtime | if has("authenticationVerified")

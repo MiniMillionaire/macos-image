@@ -7,6 +7,8 @@ if [[ $EUID == 0 ]]; then
   exec "${command[@]}"
 elif [[ -n ${MISO_ROOT_COMMAND:-} ]]; then
   exec "$MISO_ROOT_COMMAND" "${command[@]}"
+elif [[ -n ${MISO_PRIVACY_HELPER_PROFILE:-} ]]; then
+  exec /bin/bash "$directory/inspect-privacy-isolated.sh" "$MISO_PRIVACY_HELPER_PROFILE" "$1"
 else
   exec sudo -n "${command[@]}"
 fi
