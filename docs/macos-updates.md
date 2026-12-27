@@ -89,9 +89,9 @@ disk-shrink receipts.
 ## Tahoe 26.7.5 protected Base
 
 Vanilla applies the pinned Apple installer to the configured Vanilla parent.
-The protected Base starts from the accepted26.7.5 Vanilla digest and copies
+The protected Base starts from the accepted 26.7.5 Vanilla digest and copies
 only the software paths in `config/miso/base-software-paths.json` from the
-pinned26.6.1 Base. This exception preserves SIP and Authenticated Root and
+pinned 26.6.1 Base. This exception preserves SIP and Authenticated Root and
 avoids the reset loop observed after upgrading that older Base in place.
 
 `ci/native-update.sh` selects this route through `baseConstruction` in the

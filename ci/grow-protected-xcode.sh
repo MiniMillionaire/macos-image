@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 version=$1 candidate=$2 evidence=$3
-case "$version" in 26.6|26.6.1) ;; *) exit 1 ;; esac
+case "$version" in 26.6|26.6.1|26.7.5) ;; *) exit 1 ;; esac
 disk="$candidate/disk.img"
 [[ $(id -u) != 0 && "$candidate" == /* && "$candidate" == "$(cd "$candidate" && pwd -P)" &&
    -f "$disk" && ! -L "$disk" && "$(stat -f %z "$disk")" == 220000000000 ]]

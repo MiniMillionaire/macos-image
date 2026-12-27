@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ ${XCODE_PINNED_TOOLS:-false} == true ]]; then
+  exec /bin/bash /tmp/install-pinned-xcode-tools.sh gems
+fi
 
 eval "$(/opt/homebrew/bin/brew shellenv)"
 eval "$(rbenv init - bash)"

@@ -64,13 +64,19 @@ variable "runtime_cache_workspace" {
   default = ""
 }
 
+variable "tool_inputs_workspace" {
+  type    = string
+  default = ""
+}
+
 source "tart-cli" "xcode" {
   vm_name            = var.vm_name
   headless           = true
   recovery_partition = "keep"
-  run_extra_args = var.runtime_cache_workspace == "" ? [] : [
-    "--dir=RuntimeInputs:${var.runtime_cache_workspace}:ro",
-  ]
+  run_extra_args = concat(
+    var.runtime_cache_workspace == "" ? [] : ["--dir=RuntimeInputs:${var.runtime_cache_workspace}:ro"],
+    var.tool_inputs_workspace == "" ? [] : ["--dir=ToolInputs:${var.tool_inputs_workspace}:ro"],
+  )
   ssh_username = var.guest_username
   ssh_password = var.guest_password
   ssh_timeout  = "10m"
@@ -102,6 +108,11 @@ build {
   }
 
   provisioner "file" {
+    source      = "scripts/guest/install-pinned-xcode-tools.sh"
+    destination = "/tmp/install-pinned-xcode-tools.sh"
+  }
+
+  provisioner "file" {
     source      = var.xcode_archive
     destination = "/Users/${var.guest_username}/Downloads/Xcode_${var.xcode_version}.xip"
   }
@@ -110,6 +121,7 @@ build {
     environment_vars = [
       "GUEST_USERNAME=${var.guest_username}",
       "XCODE_RUNTIME_CACHE=${var.runtime_cache_workspace != ""}",
+      "XCODE_PINNED_TOOLS=${var.tool_inputs_workspace != ""}",
       "XCODE_COMPONENTS=${join(",", var.xcode_components)}",
       "XCODE_EXCLUDED_PLATFORMS=${join(",", var.xcode_excluded_platforms)}",
       "XCODE_PLATFORM_ARCHITECTURE=${var.xcode_platform_architecture}",

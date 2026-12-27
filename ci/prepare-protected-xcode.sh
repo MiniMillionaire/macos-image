@@ -4,7 +4,8 @@ umask 077
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 source "$root/ci/checkpoint-carrier.sh"
 version=$1 flavor=$2 parent=$3 candidate=$4 xcode=$5 evidence=$6
-case "$version/$flavor" in 26.6/full|26.6.1/full|26.6/slim|26.6.1/slim) ;; *) exit 1 ;; esac
+case "$version" in 26.6|26.6.1|26.7.5) ;; *) exit 1 ;; esac
+case "$flavor" in full|slim) ;; *) exit 1 ;; esac
 [[ $(id -u) != 0 && "$candidate" == /* && ! -e "$candidate" && ! -L "$candidate" ]]
 for file in config.json disk.img nvram.bin; do [[ -f "$parent/$file" && ! -L "$parent/$file" ]]; done
 mkdir "$candidate"
