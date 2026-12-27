@@ -113,6 +113,11 @@ build {
   }
 
   provisioner "file" {
+    source      = "scripts/guest/finalize-simulator-runtimes.py"
+    destination = "/tmp/finalize-simulator-runtimes.py"
+  }
+
+  provisioner "file" {
     source      = var.xcode_archive
     destination = "/Users/${var.guest_username}/Downloads/Xcode_${var.xcode_version}.xip"
   }

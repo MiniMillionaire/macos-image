@@ -61,7 +61,7 @@ install_runtime() {
   local directory="/Volumes/My Shared Files/RuntimeInputs/$platform-$build"
   if [[ ${XCODE_RUNTIME_CACHE:-false} == true && -d "$directory" ]]; then
     package=$(runtime_export "$directory") || return 1
-    sudo -n xcodebuild -importPlatform "$package" </dev/null
+    sudo -n xcrun simctl runtime add "$package" </dev/null
   else
     download_runtime -downloadPlatform "$platform" -buildVersion "$build"
   fi
@@ -78,6 +78,10 @@ elif [[ -n "$XCODE_PLATFORMS" ]]; then
   for platform in "${platforms[@]}"; do download_runtime -downloadPlatform "$platform"; done
 else
   download_runtime -downloadAllPlatforms
+fi
+
+if [[ ${XCODE_PINNED_TOOLS:-false} == true ]]; then
+  python3 /tmp/finalize-simulator-runtimes.py /tmp/native-xcode-inputs.json
 fi
 
 if [[ -n "$XCODE_COMPONENTS" ]]; then
